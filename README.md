@@ -49,6 +49,8 @@ The game starts on the main menu (`scenes/menu.scene`): **Quick Race** sets laps
 
 Keyboard and gamepad get steering assists (lock shrinks with speed, steering rate is limited). For a wheel, map it in Steam Input as above and run `oo_wheel 1` in the console (saved): steering then goes 1:1 to the front wheels, full wheel lock = the car's `MaxSteerDegrees`.
 
+**Camera adjustment** (per view, saved): I / K seat forward / back, J / L left / right, U / O up / down, Home / End tilt, [ / ] field of view, Backspace reset. These are rebindable input actions in the "Camera" group, so they can go on the numpad like other sims.
+
 AI difficulty: `oo_ai_strength 0`–`100` in the console (saved, default 50). On the test oval, 100 laps about 22.2 s and 40 about 23.4 s.
 
 Run `oo_selftest` in the console to check the physics math.
@@ -56,8 +58,8 @@ Run `oo_selftest` in the console to check the physics math.
 ## Car model
 
 The stock car is an original, unbadged Gen-4/COT-style design generated in Blender by
-[`Tools/blender/build_stockcar.py`](Tools/blender/build_stockcar.py), which writes `Assets/models/stockcar/body.obj`
-and `wheel.obj`. The game loads these at runtime (`CarBody.BodyMesh` / `WheelMesh`). To regenerate after changing the shape:
+[`Tools/blender/build_stockcar.py`](Tools/blender/build_stockcar.py), which writes `Assets/models/stockcar/body.obj`,
+`wheel.obj`, `interior.obj` (cockpit: cage, seat, dash, gauges) and `steering.obj`. The game loads these at runtime (`CarBody.BodyMesh` / `WheelMesh`). To regenerate after changing the shape:
 
 ```
 blender --background --factory-startup --python Tools/blender/build_stockcar.py -- Assets/models/stockcar [preview_render_dir]

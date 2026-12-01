@@ -411,6 +411,198 @@ def export_car(body, trim_parts, lights, grille, wheel_parts, out_dir):
 
 
 # ----------------------------------------------------------------------------------------------
+# Interior: what you see in cockpit view. Stock-car cabins are bare sheet metal painted light grey,
+# a tube cage, an aluminium seat and a flat dash. Driver sits on the left. Groups:
+#   tin (sheet metal), cage, seat, dash, panel (aluminium gauge plate), gauge (dial faces),
+#   bezel, switch, net (window net), mirror; steering wheel exported separately (steering.obj).
+# ----------------------------------------------------------------------------------------------
+EYE = Vector((-0.35, 0.38, 1.08))        # must match CarBody.EyePosition
+STEERING_CENTRE = Vector((0.06, EYE.y, 0.76))  # must match CarBody steering wheel placement
+STEERING_TILT = 22.0                      # degrees the wheel leans back toward the driver
+
+
+def tagged(obj, group):
+    obj["group"] = group
+    for p in obj.data.polygons:
+        p.use_smooth = group in ("cage", "seat", "steering")
+    return obj
+
+
+def box(group, lo, hi, name="Box"):
+    lo, hi = Vector(lo), Vector(hi)
+    o = add_box(name, tuple((lo + hi) / 2), tuple(hi - lo))
+    return tagged(o, group)
+
+
+def quad(group, pts, name="Quad"):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(p) for p in pts], [], [(0, 1, 2, 3)])
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    return tagged(o, group)
+
+
+def tube(group, a, b, r=0.022, name="Tube"):
+    """Round tube between two points (the roll cage is made of these)."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=r, depth=d.length, location=tuple((a + b) / 2))
+    o = bpy.context.active_object
+    o.name = name
+    o.rotation_mode = 'QUATERNION'
+    o.rotation_quaternion = d.normalized().to_track_quat('Z', 'Y')
+    return tagged(o, group)
+
+
+def disc(group, centre, normal, radius, segments=24, name="Disc"):
+    """Flat round face (gauge dials) facing along normal."""
+    c, n = Vector(centre), Vector(normal).normalized()
+    t = n.orthogonal().normalized()
+    b = n.cross(t)
+    verts = [tuple(c)] + [tuple(c + (t * math.cos(a) + b * math.sin(a)) * radius)
+                          for a in (k * 2 * math.pi / segments for k in range(segments))]
+    faces = [(0, 1 + k, 1 + (k + 1) % segments) for k in range(segments)]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    return tagged(o, group)
+
+
+def build_interior():
+    parts = []
+    W = 0.93                     # inner half-width (body skin is at 1.0)
+    floor_z, dash_x, fire_x = 0.17, 0.46, -1.02
+
+    # --- Sheet metal: floor, tunnel, firewalls, door skins.
+    parts.append(box("tin", (fire_x, -W, floor_z - 0.01), (0.80, W, floor_z)))
+    parts.append(box("tin", (-0.95, -0.14, floor_z), (0.78, 0.14, 0.50)))               # transmission tunnel
+    parts.append(quad("tin", [(0.80, W, floor_z), (0.80, -W, floor_z), (0.80, -W, 0.80), (0.80, W, 0.80)]))  # front firewall
+    parts.append(quad("tin", [(fire_x, -W, floor_z), (fire_x, W, floor_z), (fire_x, W, 1.00), (fire_x, -W, 1.00)]))  # rear firewall
+    for s in (1, -1):
+        parts.append(quad("tin", [(0.80, s * W, floor_z), (fire_x, s * W, floor_z), (fire_x, s * W, 0.88), (0.80, s * W, 0.84)]))
+
+    # --- Dash: a flat top under the windscreen and a face toward the driver.
+    parts.append(quad("dash", [(0.84, W, 0.86), (0.84, -W, 0.86), (dash_x, -W, 0.80), (dash_x, W, 0.80)]))
+    parts.append(quad("dash", [(dash_x, W, 0.80), (dash_x, -W, 0.80), (dash_x, -W, 0.50), (dash_x, W, 0.50)]))
+
+    # Aluminium gauge plate in front of the driver, angled back a little, with a tach and four dials.
+    gx = dash_x - 0.012
+    plate_lo, plate_hi = (gx, EYE.y - 0.27, 0.64), (gx + 0.01, EYE.y + 0.27, 0.89)  # sits proud of the dash top, above the wheel rim
+    parts.append(box("panel", plate_lo, plate_hi))
+    face = Vector((-1, 0, 0))
+    for (dy, dz, r) in ((0.0, 0.80, 0.068), (0.19, 0.835, 0.036), (0.19, 0.73, 0.036), (-0.19, 0.835, 0.036), (-0.19, 0.73, 0.036)):
+        parts.append(disc("bezel", (gx - 0.004, EYE.y + dy, dz), face, r + 0.008))
+        parts.append(disc("gauge", (gx - 0.006, EYE.y + dy, dz), face, r))
+    # Switch panel in the middle of the dash: two rows of toggles.
+    parts.append(box("panel", (gx, -0.14, 0.60), (gx + 0.01, 0.12, 0.74)))
+    for row, z in enumerate((0.69, 0.635)):
+        for k in range(5):
+            y = -0.10 + k * 0.05
+            parts.append(tube("switch", (gx, y, z), (gx - 0.035, y, z + 0.008), r=0.006))
+
+    # --- Seat: aluminium containment seat, base + reclined back + head and rib wings.
+    sy = EYE.y
+    parts.append(box("seat", (-0.62, sy - 0.22, floor_z + 0.06), (-0.12, sy + 0.22, floor_z + 0.13)))
+    back = [(-0.62, sy - 0.22, floor_z + 0.10), (-0.62, sy + 0.22, floor_z + 0.10),
+            (-0.78, sy + 0.22, 1.16), (-0.78, sy - 0.22, 1.16)]
+    parts.append(quad("seat", back))
+    for s in (1, -1):
+        parts.append(quad("seat", [(-0.62, sy + s * 0.22, floor_z + 0.12), (-0.30, sy + s * 0.22, floor_z + 0.14),
+                                   (-0.42, sy + s * 0.25, 0.62), (-0.70, sy + s * 0.24, 0.66)]))       # rib supports
+        parts.append(quad("seat", [(-0.74, sy + s * 0.22, 0.92), (-0.50, sy + s * 0.20, 0.95),
+                                   (-0.50, sy + s * 0.20, 1.16), (-0.78, sy + s * 0.22, 1.16)]))       # head wings
+
+    # --- Roll cage (driver side gets the full door-bar set).
+    tr = 0.022
+    roof_z = 1.21
+    hoop_x = -0.88
+    for s in (1, -1):
+        parts.append(tube("cage", (hoop_x, s * 0.86, floor_z), (hoop_x, s * 0.80, roof_z), tr))       # main hoop legs
+        parts.append(tube("cage", (0.74, s * 0.88, floor_z), (0.74, s * 0.88, 0.84), tr))              # front downtubes
+        parts.append(tube("cage", (0.74, s * 0.88, 0.84), (0.18, s * 0.62, roof_z), tr))               # A-pillar bars
+        parts.append(tube("cage", (0.18, s * 0.62, roof_z), (hoop_x, s * 0.66, roof_z), tr))           # roof rails
+    parts.append(tube("cage", (hoop_x, 0.80, roof_z), (hoop_x, -0.80, roof_z), tr))                     # hoop top
+    parts.append(tube("cage", (0.18, 0.62, roof_z), (0.18, -0.62, roof_z), tr))                         # windscreen header
+    parts.append(tube("cage", (-0.36, 0.64, roof_z), (-0.36, -0.64, roof_z), tr))                       # roof cross bar
+    parts.append(tube("cage", (0.74, 0.88, 0.80), (0.74, -0.88, 0.80), tr))                             # dash bar
+    parts.append(tube("cage", (hoop_x, 0.84, 0.98), (hoop_x, -0.84, 0.98), tr))                         # harness bar
+    for z in (0.40, 0.55, 0.70):
+        parts.append(tube("cage", (0.70, 0.90, z), (hoop_x + 0.02, 0.88, z + 0.02), tr))                # driver door bars
+    for z in (0.47, 0.65):
+        parts.append(tube("cage", (0.70, -0.90, z), (hoop_x + 0.02, -0.88, z + 0.02), tr))              # passenger door bars
+    parts.append(tube("cage", (0.70, 0.90, 0.42), (hoop_x + 0.02, 0.88, 0.70), tr))                     # driver door X
+
+    # --- Steering column (static) and shifter.
+    col_dir = Vector((math.cos(math.radians(STEERING_TILT)), 0, -math.sin(math.radians(STEERING_TILT))))
+    parts.append(tube("dash", STEERING_CENTRE + col_dir * 0.04, STEERING_CENTRE + col_dir * 0.42, r=0.03))
+    parts.append(tube("switch", (-0.10, 0.13, floor_z + 0.33), (0.02, 0.13, 0.62), r=0.009))           # shift lever
+    parts.append(box("seat", (0.00, 0.105, 0.60), (0.05, 0.155, 0.65)))                                 # knob
+
+    # --- Window net (driver's window) and mirror.
+    net_y = 0.95
+    for x in [0.55 - 0.18 * k for k in range(6)]:
+        parts.append(quad("net", [(x, net_y, 0.90), (x - 0.02, net_y, 0.90), (x - 0.02, net_y, 1.18), (x, net_y, 1.18)]))
+    for z in (0.92, 1.01, 1.10):
+        parts.append(quad("net", [(0.55, net_y, z), (-0.40, net_y, z), (-0.40, net_y, z + 0.02), (0.55, net_y, z + 0.02)]))
+    parts.append(box("dash", (0.24, -0.16, 1.13), (0.26, 0.16, 1.20)))
+    parts.append(quad("mirror", [(0.237, 0.15, 1.195), (0.237, -0.15, 1.195), (0.237, -0.15, 1.135), (0.237, 0.15, 1.135)]))
+    return parts
+
+
+def build_steering():
+    """Steering wheel modelled in place at the origin: rim in the YZ plane, axis along X (toward the dash)."""
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.19, minor_radius=0.019, major_segments=40, minor_segments=10,
+                                     rotation=(0, math.pi / 2, 0))
+    rim = tagged(bpy.context.active_object, "steering")
+    parts = [rim]
+    for a in (90, 210, 330):  # three spokes
+        r = math.radians(a)
+        parts.append(tube("switch", (0.01, 0, 0), (0.01, math.cos(r) * 0.18, math.sin(r) * 0.18), r=0.012))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.05, depth=0.05, location=(0.02, 0, 0), rotation=(0, math.pi / 2, 0))
+    parts.append(tagged(bpy.context.active_object, "steering"))
+    return parts
+
+
+def export_interior(interior, steering, out_dir):
+    obj = ObjWriter()
+    for part in interior:
+        for ps, ns, c, fn, _ in triangles(part):
+            obj.add(part["group"], ps, ns, [(0, 0)] * 3)
+    n_int = obj.save(os.path.join(out_dir, "interior.obj"), "OpenOval generic stock car interior (generated by Tools/blender/build_stockcar.py)")
+    st = ObjWriter()
+    for part in steering:
+        for ps, ns, c, fn, _ in triangles(part):
+            st.add(part["group"], ps, ns, [(0, 0)] * 3)
+    n_st = st.save(os.path.join(out_dir, "steering.obj"), "OpenOval steering wheel, axis along X, centred at the origin")
+    print(f"EXPORTED interior {n_int} tris, steering {n_st} tris")
+
+
+def render_interior_preview(interior, steering, render_dir):
+    """Driver's-eye render of the cabin with the shell hidden."""
+    scene = bpy.context.scene
+    colours = {"tin": (0.55, 0.56, 0.58), "cage": (0.80, 0.80, 0.83), "seat": (0.04, 0.04, 0.045), "dash": (0.10, 0.10, 0.11),
+               "panel": (0.62, 0.63, 0.66), "gauge": (0.95, 0.95, 0.93), "bezel": (0.02, 0.02, 0.02), "switch": (0.7, 0.7, 0.72),
+               "net": (0.02, 0.02, 0.02), "mirror": (0.6, 0.66, 0.74), "steering": (0.03, 0.03, 0.03)}
+    mats = {g: material(f"int_{g}", c, metal=0.6 if g in ("cage", "switch", "panel") else 0.0, rough=0.5) for g, c in colours.items()}
+    for o in interior:
+        o.data.materials.clear(); o.data.materials.append(mats[o["group"]])
+    for o in steering:
+        o.data.materials.clear(); o.data.materials.append(mats[o["group"]])
+        o.location += STEERING_CENTRE
+    for o in scene.objects:
+        if o.name.startswith(("Body", "BodyPreview", "Splitter", "Skirt", "Spoiler", "Head", "Tail", "Grille")):
+            o.hide_render = True
+    cam = scene.camera
+    cam.data.lens = 18
+    cam.location = EYE
+    cam.rotation_euler = (Vector((1, 0, -0.08))).to_track_quat('-Z', 'Y').to_euler()
+    scene.render.filepath = os.path.join(render_dir, "interior.png")
+    bpy.ops.render.render(write_still=True)
+    print("RENDERED", scene.render.filepath)
+
+
+# ----------------------------------------------------------------------------------------------
 # Preview renders
 # ----------------------------------------------------------------------------------------------
 def material(name, rgb, metal=0.0, rough=0.4, alpha=1.0):
@@ -509,8 +701,12 @@ def main():
     lights, grille = build_lights(body)
     wheel_parts = build_wheel()
     export_car(body, trim_parts, lights, grille, wheel_parts, out_dir)
+    interior = build_interior()
+    steering = build_steering()
+    export_interior(interior, steering, out_dir)
     if render_dir:
         render_previews(body, trim_parts, lights, grille, wheel_parts, render_dir)
+        render_interior_preview(interior, steering, render_dir)
 
 
 main()

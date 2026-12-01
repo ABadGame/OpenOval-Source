@@ -70,6 +70,7 @@ public sealed class CarBody : Component, Component.ExecuteInEditor
 	{
 		foreach ( var w in _wheels ) w?.Destroy();
 		Cockpit?.Destroy();
+		_glass?.Destroy();
 	}
 
 	/// <summary>
@@ -81,10 +82,34 @@ public sealed class CarBody : Component, Component.ExecuteInEditor
 	public void SetCockpitView( bool on )
 	{
 		if ( Cockpit is not null ) Cockpit.Enabled = on;
-		if ( GetComponent<ModelRenderer>() is { } body ) body.Enabled = !on;
+		if ( _glass is not null ) _glass.Enabled = !on;
+		if ( GetComponent<ModelRenderer>() is { } body )
+		{
+			if ( _glass is not null )
+			{
+				// OBJ car: keep the painted shell (hood, pillars, roof seen from inside) but let sunlight through it.
+				body.Enabled = true;
+				body.RenderType = on ? ModelRenderer.ShadowRenderType.Off : ModelRenderer.ShadowRenderType.On;
+			}
+			else body.Enabled = !on; // procedural car: its shell has solid glass, so hide it entirely
+		}
 		var wheelType = on ? ModelRenderer.ShadowRenderType.ShadowsOnly : ModelRenderer.ShadowRenderType.On;
 		foreach ( var w in _wheels )
 			if ( w?.GetComponent<ModelRenderer>() is { } r ) r.RenderType = wheelType;
+	}
+
+	/// <summary>Cockpit from interior.obj, with the steering wheel as its own object so it can turn.</summary>
+	void BuildInterior( ObjMesh interior, ObjMesh steering )
+	{
+		Cockpit?.Destroy();
+		Cockpit = new GameObject( GameObject, false, "Cockpit" ) { Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden };
+		Cockpit.AddComponent<ModelRenderer>().Model = ModelFromObj( interior );
+
+		_steeringWheel = null;
+		if ( steering is null ) return;
+		_steeringWheel = new GameObject( Cockpit, true, "Steering Wheel" ) { Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden };
+		_steeringWheel.LocalPosition = SteeringCentre * M;
+		_steeringWheel.AddComponent<ModelRenderer>().Model = ModelFromObj( steering );
 	}
 
 	void BuildCockpit()
@@ -214,16 +239,38 @@ public sealed class CarBody : Component, Component.ExecuteInEditor
 		"tire" => MeshParts.Tinted( "materials/openoval/car_rubber.vmat", new Color( 0.035f, 0.035f, 0.035f ) ),
 		"rim" => MeshParts.Tinted( "materials/openoval/car_rim.vmat", new Color( 0.12f, 0.12f, 0.13f ) ),
 		"lug" => MeshParts.Tinted( "materials/openoval/car_chrome.vmat", new Color( 0.85f, 0.85f, 0.87f ) ),
+
+		// Interior (interior.obj / steering.obj).
+		"tin" => MeshParts.Tinted( "materials/openoval/car_trim.vmat", new Color( 0.52f, 0.53f, 0.55f ) ),    // grey-painted sheet metal
+		"cage" => MeshParts.Tinted( "materials/openoval/car_rim.vmat", new Color( 0.78f, 0.79f, 0.82f ) ),    // painted tube
+		"seat" => MeshParts.Tinted( "materials/openoval/car_rubber.vmat", new Color( 0.05f, 0.05f, 0.055f ) ),
+		"dash" => MeshParts.Tinted( "materials/openoval/car_trim.vmat", new Color( 0.13f, 0.13f, 0.14f ) ),
+		"panel" => MeshParts.Tinted( "materials/openoval/car_rim.vmat", new Color( 0.6f, 0.61f, 0.64f ) ),    // aluminium plate
+		"gauge" => MeshParts.Tinted( "materials/openoval/car_paint.vmat", new Color( 0.92f, 0.92f, 0.9f ) ),
+		"bezel" or "net" => MeshParts.Tinted( "materials/openoval/car_trim.vmat", new Color( 0.03f, 0.03f, 0.03f ) ),
+		"switch" => MeshParts.Tinted( "materials/openoval/car_chrome.vmat", new Color( 0.75f, 0.75f, 0.77f ) ),
+		"mirror" => MeshParts.Tinted( "materials/openoval/car_glass.vmat", new Color( 0.55f, 0.62f, 0.72f ) ),
+		"steering" => MeshParts.Tinted( "materials/openoval/car_rubber.vmat", new Color( 0.06f, 0.06f, 0.065f ) ),
+
 		_ => MeshParts.Tinted( "materials/openoval/car_trim.vmat", TrimColor ), // trim and anything unknown
 	};
 
-	/// <summary>Build a model from an OBJ, one mesh per material group.</summary>
-	Model ModelFromObj( ObjMesh obj, bool mirrorY = false )
+	[Property, Group( "Model" )] public string InteriorMesh { get; set; } = "models/stockcar/interior.obj";
+	[Property, Group( "Model" )] public string SteeringMesh { get; set; } = "models/stockcar/steering.obj";
+
+	/// <summary>Steering wheel centre in body space (metres) and how far it leans back; match build_stockcar.py.</summary>
+	static readonly Vector3 SteeringCentre = new( 0.06f, 0.38f, 0.76f );
+	const float SteeringTilt = 22f;
+
+	GameObject _glass;
+
+	/// <summary>Build a model from an OBJ, one mesh per material group (optionally only some groups).</summary>
+	Model ModelFromObj( ObjMesh obj, bool mirrorY = false, Func<string, bool> include = null )
 	{
 		var parts = new List<MeshParts>();
 		foreach ( var (group, corners) in obj.Groups )
 		{
-			if ( corners.Count == 0 ) continue;
+			if ( corners.Count == 0 || (include is not null && !include( group )) ) continue;
 			var part = new MeshParts( GroupMaterial( group ) );
 			for ( var i = 0; i + 2 < corners.Count; i += 3 )
 				part.SmoothTri( corners[i], corners[i + 1], corners[i + 2], mirrorY );
@@ -237,9 +284,14 @@ public sealed class CarBody : Component, Component.ExecuteInEditor
 	{
 		if ( ObjMesh.Load( BodyMesh ) is { } bodyObj )
 		{
-			GetOrAddComponent<ModelRenderer>().Model = ModelFromObj( bodyObj );
+			// Glass is its own object so cockpit view can drop just the glass and keep the painted shell.
+			GetOrAddComponent<ModelRenderer>().Model = ModelFromObj( bodyObj, include: g => g != "glass" );
+			_glass?.Destroy();
+			_glass = new GameObject( GameObject, true, "Glass" ) { Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden };
+			_glass.AddComponent<ModelRenderer>().Model = ModelFromObj( bodyObj, include: g => g == "glass" );
 			BuildWheels();
-			BuildCockpit();
+			if ( ObjMesh.Load( InteriorMesh ) is { } interiorObj ) BuildInterior( interiorObj, ObjMesh.Load( SteeringMesh ) );
+			else BuildCockpit();
 			return;
 		}
 
@@ -338,7 +390,7 @@ public sealed class CarBody : Component, Component.ExecuteInEditor
 		PlaceWheels();
 		if ( _steeringWheel is not null && Car is not null && Cockpit is { Enabled: true } )
 			// Column tipped back toward the driver; the wheel turns about it (≈15:1, so 18° at the tyres is 270° of wheel).
-			_steeringWheel.LocalRotation = Rotation.FromPitch( -18f ) * Rotation.FromRoll( -Car.SteerAngle * SteeringRatio );
+			_steeringWheel.LocalRotation = Rotation.FromPitch( -SteeringTilt ) * Rotation.FromRoll( -Car.SteerAngle * SteeringRatio );
 	}
 
 	void PlaceWheels()

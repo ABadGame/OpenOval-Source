@@ -43,6 +43,12 @@
         </div>
     }
 
+    @* Shown for a couple of seconds while you adjust the camera. *@
+    @if ( Camera is { RecentlyAdjusted: true } c )
+    {
+        <div class="box camadjust">@CameraText( c )</div>
+    }
+
     @* Dash: speed, gear, revs. *@
     <div class="box dash">
         <div class="gear">@(Car.Gear + 1)</div>
@@ -61,6 +67,14 @@
     bool LastInvalid => Timer is { LastLap: not null, LastLapValid: false };
     RaceDirector Director => RaceDirector.Current;
     RaceDirector.Entry Me => Director?.Standings.FirstOrDefault( e => e.Car == Car );
+    ChaseCamera Camera => Scene.GetAllComponents<ChaseCamera>().FirstOrDefault();
+
+    static string CameraText( ChaseCamera c )
+    {
+        var a = c.CurrentAdjust;
+        return $"{c.Current.ToString().ToUpper()} CAM   fwd {a.Offset.x * 100:+0;-0} cm   up {a.Offset.z * 100:+0;-0} cm   side {a.Offset.y * 100:+0;-0} cm   tilt {a.Pitch:+0;-0}°   fov {a.Fov:+0;-0}°   (Backspace resets)";
+    }
+
     float RpmFraction => Car?.Setup is { } s ? Math.Clamp( Car.Rpm / s.RedlineRpm, 0f, 1f ) : 0f;
 
     protected override void OnStart()
@@ -124,5 +138,6 @@
     protected override int BuildHash() => System.HashCode.Combine(
         System.HashCode.Combine( (int)(Car?.SpeedMph ?? 0), Car?.Gear, (int)(RpmFraction * 40), Timer?.LapsCompleted ),
         Director?.State, Director?.PaceCarPeeled, Me?.Position, Me is null ? 0 : Director.CurrentLap( Me ),
-        (int)(Time.Now * 4) ); // gaps refresh four times a second
+        (int)(Time.Now * 4), // gaps refresh four times a second
+        Camera?.RecentlyAdjusted, Camera?.CurrentAdjust.GetHashCode() );
 }
