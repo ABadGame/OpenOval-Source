@@ -33,6 +33,19 @@ public static class CarPhysics
 	public static float AeroForce( float coeffArea, float speedMs )
 		=> 0.5f * AirDensity * coeffArea * speedMs * speedMs;
 
+	/// <summary>
+	/// Drag reduction (0..0.45) for a car whose leader is <paramref name="ahead"/> metres in front and
+	/// <paramref name="sideways"/> metres to the side. Strongest nose-to-tail, gone by 40 m back or ~2 m off-line.
+	/// shortcut: one-way wake only; no push for the lead car or side-draft. Upgrade when packs need it.
+	/// </summary>
+	public static float DraftFactor( float ahead, float sideways )
+	{
+		if ( ahead < 4f || ahead > 40f ) return 0f;
+		var along = 1f - (ahead - 4f) / 36f;
+		var across = Math.Clamp( 1f - MathF.Abs( sideways ) / 2.2f, 0f, 1f );
+		return 0.45f * along * across;
+	}
+
 	[ConCmd( "oo_selftest" )]
 	public static void SelfTest()
 	{
@@ -46,6 +59,9 @@ public static class CarPhysics
 		var top = s.GearRatios.Count - 1;
 		var topSpeedMph = s.RedlineRpm * 2f * MathF.PI * s.WheelRadius / (60f * s.GearRatios[top] * s.FinalDrive) * 2.23694f;
 		Assert.True( topSpeedMph > 170f && topSpeedMph < 210f );
+
+		Assert.True( DraftFactor( 5f, 0f ) > 0.4f && DraftFactor( 39f, 0f ) < 0.05f );
+		Assert.True( DraftFactor( 2f, 0f ) == 0f && DraftFactor( 10f, 3f ) == 0f && DraftFactor( -10f, 0f ) == 0f );
 
 		Log.Info( $"oo_selftest passed (top speed {topSpeedMph:0} mph)" );
 	}

@@ -1,0 +1,66 @@
+PauseMenu
+{
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    justify-content: center;
+    align-items: center;
+    font-family: Poppins;
+    color: white;
+    pointer-events: none;
+
+    &.open
+    {
+        pointer-events: all;
+        background-color: rgba( 0, 0, 0, 0.55 );
+        backdrop-filter: blur( 6px );
+    }
+
+    .panel
+    {
+        flex-direction: column;
+        width: 380px;
+        gap: 10px;
+    }
+
+    .heading
+    {
+        font-size: 44px;
+        font-weight: 900;
+        font-style: italic;
+        margin-bottom: 8px;
+    }
+
+    .button
+    {
+        padding: 12px 22px;
+        font-size: 20px;
+        font-weight: 700;
+        background-color: rgba( 255, 255, 255, 0.08 );
+        border-left: 4px solid rgba( 255, 255, 255, 0.25 );
+        cursor: pointer;
+
+        &:hover
+        {
+            background-color: rgba( 255, 255, 255, 0.18 );
+            border-left: 4px solid #f5a623;
+        }
+
+        &.primary
+        {
+            background-color: #d9480f;
+            border-left: 4px solid #ffb347;
+
+            &:hover { background-color: #f05a1a; }
+        }
+    }
+
+    .hint
+    {
+        margin-top: 6px;
+        font-size: 14px;
+        color: #aaa;
+    }
+}

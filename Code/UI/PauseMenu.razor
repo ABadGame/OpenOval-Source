@@ -1,0 +1,41 @@
+@using Sandbox;
+@using Sandbox.UI;
+@inherits PanelComponent
+@namespace OpenOval
+
+@* The root panel always exists, so its backdrop (tint, blur, mouse capture) must only apply while open. *@
+<root class="@(IsOpen ? "open" : "")">
+    @if ( IsOpen )
+    {
+        <div class="panel">
+            <div class="heading">Paused</div>
+            <div class="button primary" onclick=@(() => SetOpen( false ))>Resume</div>
+            <div class="button" onclick=@(() => RaceSettings.StartRace( Scene ))>Restart Race</div>
+            <div class="button" onclick=@(() => RaceSettings.ToMenu( Scene ))>Main Menu</div>
+            <div class="button" onclick=@(() => Game.Close())>Quit</div>
+            <div class="hint">Esc to resume</div>
+        </div>
+    }
+</root>
+
+@code
+{
+    public bool IsOpen { get; private set; }
+
+    protected override void OnUpdate()
+    {
+        if ( !Input.EscapePressed ) return;
+        Input.EscapePressed = false; // ours, not the engine's
+        SetOpen( !IsOpen );
+    }
+
+    void SetOpen( bool open )
+    {
+        IsOpen = open;
+        Scene.TimeScale = open ? 0f : 1f; // freezes physics, AI and the lap clock
+    }
+
+    protected override void OnDisabled() => Scene.TimeScale = 1f;
+
+    protected override int BuildHash() => System.HashCode.Combine( IsOpen );
+}

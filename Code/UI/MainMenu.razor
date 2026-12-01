@@ -1,0 +1,97 @@
+@using Sandbox;
+@using Sandbox.UI;
+@inherits PanelComponent
+@namespace OpenOval
+
+<root>
+    <div class="brand">
+        <div class="title">OPENOVAL</div>
+        <div class="subtitle">SOURCE</div>
+    </div>
+
+    @if ( Page == "main" )
+    {
+        <div class="panel">
+            <div class="button primary" onclick=@(() => Page = "race")>Quick Race</div>
+            <div class="button" onclick=@(() => Page = "settings")>Settings</div>
+            <div class="button" onclick=@Quit>Quit</div>
+        </div>
+    }
+    else if ( Page == "race" )
+    {
+        <div class="panel">
+            <div class="heading">Quick Race</div>
+
+            <div class="row">
+                <span class="label">Track</span>
+                <span class="value static">Test Oval · 1.0 mi · 24° banking</span>
+            </div>
+
+            <div class="row">
+                <span class="label">Opponents</span>
+                <div class="stepper">
+                    <div class="step" onclick=@(() => SetOpponents( RaceSettings.Opponents - 1 ))>−</div>
+                    <span class="value">@RaceSettings.Opponents</span>
+                    <div class="step" onclick=@(() => SetOpponents( RaceSettings.Opponents + 1 ))>+</div>
+                </div>
+            </div>
+
+            <div class="row">
+                <span class="label">AI difficulty</span>
+                <div class="stepper">
+                    <div class="step" onclick=@(() => SetStrength( AiDriver.Strength - 10 ))>−</div>
+                    <span class="value">@AiDriver.Strength.ToString( "0" )</span>
+                    <div class="step" onclick=@(() => SetStrength( AiDriver.Strength + 10 ))>+</div>
+                </div>
+            </div>
+
+            <div class="actions">
+                <div class="button" onclick=@(() => Page = "main")>Back</div>
+                <div class="button primary" onclick=@(() => RaceSettings.StartRace( Scene ))>Start Race</div>
+            </div>
+        </div>
+    }
+    else if ( Page == "settings" )
+    {
+        <div class="panel">
+            <div class="heading">Settings</div>
+
+            <div class="row">
+                <span class="label">Steering wheel mode</span>
+                <div class="toggle @(DriverInput.WheelMode ? "on" : "")" onclick=@(() => SetConVar( "oo_wheel", DriverInput.WheelMode ? 0 : 1 ))>
+                    @(DriverInput.WheelMode ? "On" : "Off")
+                </div>
+            </div>
+            <div class="hint">Direct 1:1 steering with no keyboard/gamepad assists. Map your wheel through Steam Input first.</div>
+
+            <div class="row">
+                <span class="label">AI difficulty</span>
+                <div class="stepper">
+                    <div class="step" onclick=@(() => SetStrength( AiDriver.Strength - 10 ))>−</div>
+                    <span class="value">@AiDriver.Strength.ToString( "0" )</span>
+                    <div class="step" onclick=@(() => SetStrength( AiDriver.Strength + 10 ))>+</div>
+                </div>
+            </div>
+
+            <div class="actions">
+                <div class="button" onclick=@(() => Page = "main")>Back</div>
+            </div>
+        </div>
+    }
+
+    <div class="footer">Prototype · Code MIT-licensed · Not affiliated with or endorsed by NASCAR</div>
+</root>
+
+@code
+{
+    string Page { get; set; } = "main";
+
+    // Through the console so the values are saved like any other setting.
+    static void SetConVar( string name, object value ) => ConsoleSystem.Run( $"{name} {value}" );
+    static void SetOpponents( int value ) => SetConVar( "oo_opponents", Math.Clamp( value, 0, RaceSettings.MaxOpponents ) );
+    static void SetStrength( float value ) => SetConVar( "oo_ai_strength", Math.Clamp( value, 0f, 100f ) );
+
+    static void Quit() => Game.Close();
+
+    protected override int BuildHash() => System.HashCode.Combine( Page, RaceSettings.Opponents, AiDriver.Strength, DriverInput.WheelMode );
+}

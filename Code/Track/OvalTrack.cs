@@ -86,6 +86,15 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 		return (2f * S + MathF.PI * R + t * R, offset);
 	}
 
+	/// <summary>Centreline radius (m) at lap distance s: TurnRadius in the turns, infinity on the straights.</summary>
+	public float CornerRadius( float s )
+	{
+		s = ((s % Length) + Length) % Length;
+		float S = StraightLength, turn = MathF.PI * TurnRadius;
+		var inTurn = (s >= S && s < S + turn) || s >= 2 * S + turn;
+		return inTurn ? TurnRadius : float.PositiveInfinity;
+	}
+
 	/// <summary>Lap distance of the start/finish line (middle of the front straight).</summary>
 	public float StartLineS => StraightLength / 2f;
 

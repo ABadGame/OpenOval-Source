@@ -544,6 +544,18 @@
           "OnComponentStart": null,
           "OnComponentUpdate": null,
           "Track": null
+        },
+        {
+          "__type": "OpenOval.PlayerDriver",
+          "__guid": "225016cd-8d53-4f0e-8353-240335176bbb",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
         }
       ],
       "Children": [
@@ -831,6 +843,53 @@
           "OnComponentFixedUpdate": null,
           "OnComponentStart": null,
           "OnComponentUpdate": null
+        },
+        {
+          "__type": "OpenOval.PauseMenu",
+          "__guid": "65a98e38-97ad-421c-ba11-dfe7ab0ead8e",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "07c85835-7c1a-4a63-a6f9-8044fda7d9ca",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Race",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "OpenOval.FieldSpawner",
+          "__guid": "449bc02e-44a8-4df4-a878-4908e5ae2add",
+          "__enabled": true,
+          "Flags": 0,
+          "FirstRowAhead": 15,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "Opponents": 15,
+          "RowSpacing": 9,
+          "UseRaceSettings": true
         }
       ],
       "Children": []

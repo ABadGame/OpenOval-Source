@@ -1,0 +1,151 @@
+MainMenu
+{
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 0 0 8%;
+    font-family: Poppins;
+    color: white;
+    pointer-events: all;
+    // Darken the left side so the menu reads over the racing behind it.
+    background: linear-gradient( to right, rgba( 0, 0, 0, 0.75 ) 0%, rgba( 0, 0, 0, 0.35 ) 40%, rgba( 0, 0, 0, 0 ) 65% );
+
+    .brand
+    {
+        flex-direction: column;
+        margin-bottom: 36px;
+
+        .title
+        {
+            font-size: 96px;
+            font-weight: 900;
+            font-style: italic;
+            letter-spacing: -2px;
+            text-shadow: 0 4px 16px rgba( 0, 0, 0, 0.6 );
+        }
+
+        .subtitle
+        {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 14px;
+            color: #f5a623;
+            margin-top: -14px;
+            margin-left: 6px;
+        }
+    }
+
+    .panel
+    {
+        flex-direction: column;
+        width: 520px;
+        gap: 12px;
+    }
+
+    .heading
+    {
+        font-size: 30px;
+        font-weight: 800;
+        margin-bottom: 6px;
+    }
+
+    .button
+    {
+        padding: 14px 24px;
+        font-size: 22px;
+        font-weight: 700;
+        background-color: rgba( 255, 255, 255, 0.08 );
+        border-left: 4px solid rgba( 255, 255, 255, 0.25 );
+        cursor: pointer;
+        transition: all 0.12s ease-out;
+
+        &:hover
+        {
+            background-color: rgba( 255, 255, 255, 0.18 );
+            border-left: 4px solid #f5a623;
+            padding-left: 32px;
+        }
+
+        &.primary
+        {
+            background-color: #d9480f;
+            border-left: 4px solid #ffb347;
+
+            &:hover { background-color: #f05a1a; }
+        }
+    }
+
+    .row
+    {
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 16px;
+        background-color: rgba( 0, 0, 0, 0.35 );
+        font-size: 20px;
+
+        .label { color: #ccc; }
+        .value { font-weight: 700; min-width: 60px; justify-content: center; }
+        .value.static { min-width: 0; color: #eee; font-weight: 600; }
+    }
+
+    .stepper
+    {
+        align-items: center;
+        gap: 10px;
+
+        .step
+        {
+            width: 38px;
+            height: 38px;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            font-weight: 700;
+            background-color: rgba( 255, 255, 255, 0.1 );
+            cursor: pointer;
+
+            &:hover { background-color: #d9480f; }
+        }
+    }
+
+    .toggle
+    {
+        min-width: 80px;
+        padding: 6px 14px;
+        justify-content: center;
+        font-weight: 700;
+        background-color: rgba( 255, 255, 255, 0.1 );
+        cursor: pointer;
+
+        &.on { background-color: #2f9e44; }
+        &:hover { background-color: rgba( 255, 255, 255, 0.2 ); }
+    }
+
+    .hint
+    {
+        font-size: 15px;
+        color: #aaa;
+        margin: -4px 16px 6px 16px;
+    }
+
+    .actions
+    {
+        margin-top: 10px;
+        gap: 12px;
+
+        .button { flex-grow: 1; justify-content: center; }
+    }
+
+    .footer
+    {
+        position: absolute;
+        bottom: 24px;
+        left: 8%;
+        font-size: 14px;
+        color: rgba( 255, 255, 255, 0.5 );
+    }
+}

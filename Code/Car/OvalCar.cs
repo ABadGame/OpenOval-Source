@@ -15,6 +15,18 @@ public sealed class OvalCar : Component
 	[Property, Group( "Wheels" )] public GameObject RearLeft { get; set; }
 	[Property, Group( "Wheels" )] public GameObject RearRight { get; set; }
 
+	/// <summary>
+	/// Controls, written every fixed tick by whatever drives this car (<see cref="PlayerDriver"/> or <see cref="AiDriver"/>).
+	/// Steer -1 (right) .. 1 (left), throttle and brake 0..1.
+	/// </summary>
+	public float SteerInput, ThrottleInput, BrakeInput;
+
+	/// <summary>Keyboard/pad steering help (speed-limited lock, rate limit). Off for wheels and AI, which steer directly.</summary>
+	public bool AssistedSteering = true;
+
+	/// <summary>0 = clean air, up to ~0.45 = drag cut by running close behind another car. For HUD/AI.</summary>
+	public float Draft { get; private set; }
+
 	public int Gear { get; private set; }
 	public float Rpm { get; private set; }
 	public float SpeedMph { get; private set; }
@@ -48,14 +60,16 @@ public sealed class OvalCar : Component
 
 		var s = Setup;
 		var dt = Time.Delta;
-		var (steerInput, throttle, brake) = DriverInput.Read();
+		var steerInput = Math.Clamp( SteerInput, -1f, 1f );
+		var throttle = Math.Clamp( ThrottleInput, 0f, 1f );
+		var brake = Math.Clamp( BrakeInput, 0f, 1f );
 		var velocity = Body.GetVelocityAtPoint( WorldPosition ) / M;
 		var forwardSpeed = Vector3.Dot( velocity, WorldRotation.Forward );
 
 		float steer;
-		if ( DriverInput.WheelMode )
+		if ( !AssistedSteering )
 		{
-			// A real wheel: what the driver turns is what the tyres get.
+			// A real wheel or the AI: what the driver turns is what the tyres get.
 			steer = _steer = steerInput * s.MaxSteerDegrees;
 		}
 		else
@@ -81,11 +95,27 @@ public sealed class OvalCar : Component
 		Wheel( 2, RearLeft, 0f, drivePerRearWheel, s.SpringRateRear, brake * (1 - s.BrakeBiasFront) * 0.5f, dt );
 		Wheel( 3, RearRight, 0f, drivePerRearWheel, s.SpringRateRear, brake * (1 - s.BrakeBiasFront) * 0.5f, dt );
 
-		// Aero: downforce through the body, drag against travel.
+		// Aero: downforce through the body, drag against travel, less drag in another car's wake.
 		var speed = velocity.Length;
+		Draft = CurrentDraft();
 		Body.ApplyForce( -WorldRotation.Up * CarPhysics.AeroForce( s.DownforceClA, speed ) * M );
 		if ( speed > 0.1f )
-			Body.ApplyForce( -velocity.Normal * CarPhysics.AeroForce( s.DragCdA, speed ) * M );
+			Body.ApplyForce( -velocity.Normal * CarPhysics.AeroForce( s.DragCdA, speed ) * (1f - Draft) * M );
+	}
+
+	/// <summary>Strongest draft from any car just ahead of us and roughly in line.</summary>
+	float CurrentDraft()
+	{
+		var best = 0f;
+		var fwd = WorldRotation.Forward;
+		var left = WorldRotation.Left;
+		foreach ( var other in Scene.GetAllComponents<OvalCar>() )
+		{
+			if ( other == this ) continue;
+			var d = (other.WorldPosition - WorldPosition) / M;
+			best = MathF.Max( best, CarPhysics.DraftFactor( Vector3.Dot( d, fwd ), Vector3.Dot( d, left ) ) );
+		}
+		return best;
 	}
 
 	void Wheel( int i, GameObject wheel, float steerDeg, float driveN, float springRate, float brakeFraction, float dt )

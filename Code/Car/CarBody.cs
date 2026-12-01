@@ -75,7 +75,8 @@ public sealed class CarBody : Component, Component.ExecuteInEditor
 		};
 	}
 
-	void Rebuild()
+	/// <summary>Regenerate body and wheels, e.g. after changing PaintColor from code.</summary>
+	public void Rebuild()
 	{
 		var paint = new MeshParts( MeshParts.Tinted( "materials/dev/dev_nonmetal_rough20.vmat", PaintColor ) );
 		var glass = new MeshParts( MeshParts.Tinted( "materials/dev/dev_nonmetal_rough00.vmat", new Color( 0.03f, 0.04f, 0.05f ) ) );

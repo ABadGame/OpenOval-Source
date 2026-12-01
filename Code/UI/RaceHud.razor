@@ -30,7 +30,7 @@
 
     protected override void OnStart()
     {
-        Car ??= Scene.GetAllComponents<OvalCar>().FirstOrDefault();
+        Car ??= Scene.GetAllComponents<PlayerDriver>().FirstOrDefault()?.GetComponent<OvalCar>();
     }
 
     string LapSpeed( float? seconds ) => seconds is null ? "" : $"{Timer.LapMph( seconds.Value ):0.000} mph";
