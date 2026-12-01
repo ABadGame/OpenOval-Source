@@ -37,6 +37,7 @@ RaceHud
         .mph { flex-shrink: 0; margin-left: 14px; }
         .current .value { font-size: 30px; font-weight: bold; }
         .best .value { color: #6f6; }
+        .invalid .value, .invalid .mph { color: #f55; }
         .mph { font-size: 16px; color: #aaa; }
     }
 

@@ -54,6 +54,49 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 		return onFrontStraight && a.x < 0 && b.x >= 0;
 	}
 
+	/// <summary>
+	/// Inverse of <see cref="Centerline"/>: for a world position, the lap distance s (m) of the nearest
+	/// centreline point, and how far outside (+) or inside (-) the centreline it is, measured flat.
+	/// </summary>
+	public (float S, float Offset) Project( Vector3 world )
+	{
+		float S = StraightLength, R = TurnRadius, half = S / 2f;
+		var p = WorldTransform.PointToLocal( world ) / M;
+
+		if ( MathF.Abs( p.x ) <= half )
+			return p.y < 0 ? (p.x + half, -p.y - R) : (S + MathF.PI * R + (half - p.x), p.y - R);
+
+		var center = new Vector2( p.x > 0 ? half : -half, 0 );
+		var d = new Vector2( p.x, p.y ) - center;
+		var angle = MathF.Atan2( d.y, d.x );
+		var offset = d.Length - R;
+
+		if ( p.x > 0 ) return (S + (angle + MathF.PI / 2f) * R, offset); // turns 1-2: angle -90°..90°
+		var t = angle - MathF.PI / 2f;                                       // turns 3-4: angle 90°..270°
+		if ( t < 0 ) t += 2f * MathF.PI;
+		return (2f * S + MathF.PI * R + t * R, offset);
+	}
+
+	/// <summary>Lap distance of the start/finish line (middle of the front straight).</summary>
+	public float StartLineS => StraightLength / 2f;
+
+	[ConCmd( "oo_tracktest" )]
+	public static void TrackSelfTest()
+	{
+		var track = Game.ActiveScene?.GetAllComponents<OvalTrack>().FirstOrDefault();
+		Sandbox.Diagnostics.Assert.NotNull( track, "No OvalTrack in the active scene" );
+
+		// Round trip: centreline -> world -> Project must land back on the same s with ~0 offset, all the way round.
+		for ( var s = 0.5f; s < track.Length; s += 7.3f )
+		{
+			var (pos, heading) = track.Centerline( s );
+			var outward = new Vector3( heading.y, -heading.x, 0 );
+			var (ps, off) = track.Project( track.WorldTransform.PointToWorld( (pos + outward * 3f) * M ) );
+			Sandbox.Diagnostics.Assert.True( MathF.Abs( ps - s ) < 0.05f && MathF.Abs( off - 3f ) < 0.05f, $"Project mismatch at s={s}: got {ps}, {off}" );
+		}
+		Log.Info( $"oo_tracktest passed ({track.Length:0} m lap)" );
+	}
+
 	/// <summary>Banking in degrees at distance s, blended smoothly across each straight/turn joint.</summary>
 	public float Banking( float s )
 	{

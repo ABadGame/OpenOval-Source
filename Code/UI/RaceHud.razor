@@ -8,8 +8,8 @@
 
 <root>
     <div class="laps">
-        <div class="row current"><span class="label">LAP @(Timer?.LapsCompleted + 1 ?? 1)</span><span class="value">@LapTimer.Format( Timer?.CurrentLap )</span></div>
-        <div class="row"><span class="label">LAST</span><span class="value">@LapTimer.Format( Timer?.LastLap )</span><span class="mph">@LapSpeed( Timer?.LastLap )</span></div>
+        <div class="row current @(CurrentInvalid ? "invalid" : "")"><span class="label">LAP @(Timer?.LapsCompleted + 1 ?? 1)</span><span class="value">@LapTimer.Format( Timer?.CurrentLap )</span><span class="mph">@(CurrentInvalid ? "INVALID" : "")</span></div>
+        <div class="row @(LastInvalid ? "invalid" : "")"><span class="label">LAST</span><span class="value">@LapTimer.Format( Timer?.LastLap )</span><span class="mph">@(LastInvalid ? "INVALID" : LapSpeed( Timer?.LastLap ))</span></div>
         <div class="row best"><span class="label">BEST</span><span class="value">@LapTimer.Format( Timer?.BestLap )</span><span class="mph">@LapSpeed( Timer?.BestLap )</span></div>
     </div>
 
@@ -25,6 +25,8 @@
     [Property] public OvalCar Car { get; set; }
 
     LapTimer Timer => Car?.GetComponent<LapTimer>();
+    bool CurrentInvalid => Timer is { CurrentLap: > 0, CurrentLapValid: false };
+    bool LastInvalid => Timer is { LastLap: not null, LastLapValid: false };
 
     protected override void OnStart()
     {
@@ -36,5 +38,5 @@
     // Rebuild when anything shown changes; the running lap clock changes every millisecond it's displayed.
     protected override int BuildHash() => System.HashCode.Combine(
         (int)(Car?.SpeedMph ?? 0), Car?.Gear, (int)((Car?.Rpm ?? 0) / 50),
-        (int)((Timer?.CurrentLap ?? 0) * 1000), Timer?.LapsCompleted );
+        (int)((Timer?.CurrentLap ?? 0) * 1000), Timer?.LapsCompleted, CurrentInvalid );
 }
