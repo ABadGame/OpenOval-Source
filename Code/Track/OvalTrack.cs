@@ -141,40 +141,6 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 		return innerEdge + (outward * MathF.Cos( bank ) + Vector3.Up * MathF.Sin( bank )) * across;
 	}
 
-	/// <summary>One material's worth of geometry. Positions are track-local metres until Build.</summary>
-	sealed class MeshParts
-	{
-		public readonly Material Material;
-		public readonly bool Collides;
-		public readonly List<Vertex> Verts = new();
-		public readonly List<Vector3> Positions = new(); // inches, aligned with Verts
-		public readonly List<int> Indices = new();
-
-		public MeshParts( Material material, bool collides ) { Material = material; Collides = collides; }
-
-		/// <summary>Quad a-b-c-d (metres) with per-corner UVs, emitted with both windings so it shows and collides from either side.</summary>
-		public void Quad( Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 ta, Vector2 tb, Vector2 tc, Vector2 td, Color32 color )
-		{
-			var n = Vector3.Cross( b - a, d - a ).Normal;
-			var tangent = (d - a).Normal;
-			foreach ( var sign in new[] { 1f, -1f } )
-			{
-				var start = Verts.Count;
-				Add( a, ta ); Add( b, tb ); Add( c, tc ); Add( d, td );
-				Indices.AddRange( sign > 0
-					? new[] { start, start + 1, start + 2, start, start + 2, start + 3 }
-					: new[] { start, start + 2, start + 1, start, start + 3, start + 2 } );
-
-				void Add( Vector3 pos, Vector2 uv )
-				{
-					var v = new Vertex( pos * M, n * sign, tangent, new Vector4( uv.x, uv.y, 0, 0 ) ) { Color = color };
-					Verts.Add( v );
-					Positions.Add( pos * M );
-				}
-			}
-		}
-	}
-
 	void Rebuild()
 	{
 		if ( StraightLength <= 0 || TrackWidth <= 0 || ApronWidth < 0 || TurnRadius <= TrackWidth / 2f + ApronWidth ) return;
@@ -194,9 +160,8 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 		MeshParts Paint( Color32 color )
 		{
 			if ( paints.TryGetValue( color, out var parts ) ) return parts;
-			var material = Material.Load( "materials/dev/primary_white.vmat" ).CreateCopy( $"openoval_paint_{color.r}_{color.g}_{color.b}" );
-			material.Set( "g_vColorTint", new Color( color.r / 255f, color.g / 255f, color.b / 255f ) );
-			return paints[color] = new MeshParts( material, false );
+			var tint = MeshParts.Tinted( "materials/dev/primary_white.vmat", new Color( color.r / 255f, color.g / 255f, color.b / 255f ) );
+			return paints[color] = new MeshParts( tint );
 		}
 
 		var rows = (int)MathF.Ceiling( Length / 2f ); // a row every ~2 m
@@ -250,30 +215,7 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 		ground.Quad( new( -halfX, -halfY, 0 ), new( halfX, -halfY, 0 ), new( halfX, halfY, 0 ), new( -halfX, halfY, 0 ),
 			new( -halfX / tile, -halfY / tile ), new( halfX / tile, -halfY / tile ), new( halfX / tile, halfY / tile ), new( -halfX / tile, halfY / tile ), white );
 
-		var builder = Model.Builder;
-		var collisionPositions = new List<Vector3>();
-		var collisionIndices = new List<int>();
-
-		foreach ( var parts in new[] { track, apron, wall, ground }.Concat( paints.Values ) )
-		{
-			if ( parts.Verts.Count == 0 ) continue;
-
-			var mesh = new Mesh( parts.Material );
-			mesh.CreateVertexBuffer( parts.Verts.Count, parts.Verts );
-			mesh.CreateIndexBuffer( parts.Indices.Count, parts.Indices );
-			mesh.Bounds = BBox.FromPoints( parts.Positions );
-			builder.AddMesh( mesh );
-
-			if ( !parts.Collides ) continue;
-			var offset = collisionPositions.Count;
-			collisionPositions.AddRange( parts.Positions );
-			collisionIndices.AddRange( parts.Indices.Select( x => x + offset ) );
-		}
-
-		var model = builder
-			.AddCollisionMesh( collisionPositions, collisionIndices )
-			.WithSurface( "concrete" )
-			.Create();
+		var model = MeshParts.Build( new[] { track, apron, wall, ground }.Concat( paints.Values ), "concrete" );
 
 		GetOrAddComponent<ModelRenderer>().Model = model;
 		GetOrAddComponent<ModelCollider>().Model = model;

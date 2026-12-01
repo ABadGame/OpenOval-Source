@@ -452,9 +452,9 @@
           "__version": 2,
           "Flags": 0,
           "Name": "Body",
-          "Position": "0,0,8",
+          "Position": "0,0,-21.2000008",
           "Rotation": "0,0,0,1",
-          "Scale": "4,1.5,0.800000012",
+          "Scale": "1,1,1",
           "Tags": "",
           "Enabled": true,
           "NetworkMode": 2,
@@ -474,10 +474,7 @@
               "MaterialGroup": null,
               "MaterialOverride": null,
               "Materials": null,
-              "Model": {
-                "Id": "8a84e5a0-01f8-0000-f0db-b088f8010000",
-                "Path": "models/dev/box.vmdl"
-              },
+              "Model": "sbox_procedural_model.vmdl",
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -492,6 +489,27 @@
               },
               "RenderType": "On",
               "Tint": "1,1,1,1"
+            },
+            {
+              "__type": "OpenOval.CarBody",
+              "__guid": "b558219e-bc53-4e55-8cdf-cf1f7757a902",
+              "__enabled": true,
+              "Flags": 0,
+              "Car": {
+                "_type": "component",
+                "component_id": "47412baf-44f7-4edd-a1ce-b832ae976a6c",
+                "go": "28e4d389-4ece-4d21-a9fc-444060302f19",
+                "component_type": "OvalCar"
+              },
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "PaintColor": "0.8,0.05,0.05,1",
+              "TireWidth": 0.3,
+              "TrimColor": "0.08,0.08,0.09,1"
             }
           ],
           "Children": []

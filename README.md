@@ -9,6 +9,8 @@ A realistic, moddable stock car oval racing simulator built in [s&box](https://s
 | `Code/Car/CarSetup.cs` | The `.oocar` asset: every number that defines a car (engine, gearing, springs, tires, aero) in real SI units. |
 | `Code/Car/CarPhysics.cs` | Pure physics math (tire model, torque curve, aero). No scene code, easy to replace. |
 | `Code/Car/OvalCar.cs` | Raycast suspension, tire forces, auto gearbox. Reads a `CarSetup`. |
+| `Code/Car/CarBody.cs` | Procedural stock car body (lofted from cross-sections, paint colour settable) and wheels that steer, roll and follow the suspension. Visual only. |
+| `Code/Util/MeshParts.cs` | Small helper for building procedural meshes (used by the track and the car body). |
 | `Code/Car/DriverInput.cs` | Keyboard / gamepad / wheel input, and the `oo_wheel` setting. |
 | `Code/Car/ChaseCamera.cs` | Simple follow camera. |
 | `Code/Race/LapTimer.cs` | On the car: times laps at the track's start/finish line, keeps last and best. Laps only count if every checkpoint (16 by default) was passed in order on the racing surface, so infield cuts are void. |

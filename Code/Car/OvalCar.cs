@@ -19,6 +19,12 @@ public sealed class OvalCar : Component
 	public float Rpm { get; private set; }
 	public float SpeedMph { get; private set; }
 
+	// For visuals: front-wheel steer (degrees, +left), and per wheel FL/FR/RL/RR how far the wheel
+	// centre hangs below its anchor (inches) and how far it has rolled (radians).
+	public float SteerAngle => _steer;
+	public readonly float[] WheelDrop = new float[4];
+	public readonly float[] WheelSpin = new float[4];
+
 	readonly float[] _lastCompression = new float[4];
 	float _steer;
 	const float M = CarPhysics.InchesPerMeter;
@@ -90,7 +96,8 @@ public sealed class OvalCar : Component
 		var reach = (s.RestLength + s.WheelRadius) * M;
 
 		var tr = Scene.Trace.Ray( origin, origin - up * reach ).IgnoreGameObjectHierarchy( GameObject ).Run();
-		if ( !tr.Hit ) { _lastCompression[i] = 0; return; }
+		if ( !tr.Hit ) { _lastCompression[i] = 0; WheelDrop[i] = s.RestLength * M; return; }
+		WheelDrop[i] = tr.Distance - s.WheelRadius * M;
 
 		// Suspension (SI), then the load it carries is what the tire can use.
 		var compression = s.RestLength + s.WheelRadius - tr.Distance / M;
@@ -104,6 +111,7 @@ public sealed class OvalCar : Component
 		var contactVel = Body.GetVelocityAtPoint( tr.HitPosition ) / M;
 		var vLong = Vector3.Dot( contactVel, fwd );
 		var vLat = Vector3.Dot( contactVel, side );
+		WheelSpin[i] += vLong / s.WheelRadius * dt; // rolling, no slip: visual only
 
 		var maxGrip = s.Grip * load;
 		var slipAngle = MathF.Atan2( vLat, MathF.Max( MathF.Abs( vLong ), 1f ) );
