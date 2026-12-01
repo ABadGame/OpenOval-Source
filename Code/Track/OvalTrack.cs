@@ -1,0 +1,134 @@
+namespace OpenOval;
+
+/// <summary>
+/// Builds a banked oval (two straights joined by two semicircles) with an outer wall,
+/// as a render + collision mesh. Counter-clockwise, so cars turn left.
+/// The front straight runs along -Y heading +X, centred on the origin.
+/// All properties are metres/degrees. Quick test track; real tracks should be Hammer maps.
+/// </summary>
+public sealed class OvalTrack : Component, Component.ExecuteInEditor
+{
+	[Property] public float StraightLength { get; set; } = 300f;
+	[Property] public float TurnRadius { get; set; } = 160f; // centreline; 300 m straights + 160 m turns ≈ 1 mile
+	[Property] public float TrackWidth { get; set; } = 18f;
+	[Property] public float TurnBanking { get; set; } = 24f;
+	[Property] public float StraightBanking { get; set; } = 5f;
+	[Property] public float BankTransitionLength { get; set; } = 120f;
+	[Property] public float WallHeight { get; set; } = 1.2f;
+	[Property] public Material TrackMaterial { get; set; }
+
+	const float M = CarPhysics.InchesPerMeter;
+
+	public float Length => 2f * StraightLength + 2f * MathF.PI * TurnRadius;
+
+	protected override void OnEnabled() => Rebuild();
+	protected override void OnValidate() => Rebuild();
+
+	/// <summary>Centreline point (m, z=0) and travel heading at distance s along the lap.</summary>
+	public (Vector3 Pos, Vector3 Heading) Centerline( float s )
+	{
+		float S = StraightLength, R = TurnRadius, half = S / 2f;
+		s = ((s % Length) + Length) % Length;
+
+		if ( s < S ) return (new Vector3( -half + s, -R, 0 ), Vector3.Forward);
+		s -= S;
+		if ( s < MathF.PI * R ) return Arc( new Vector3( half, 0, 0 ), -MathF.PI / 2f + s / R );
+		s -= MathF.PI * R;
+		if ( s < S ) return (new Vector3( half - s, R, 0 ), Vector3.Backward);
+		s -= S;
+		return Arc( new Vector3( -half, 0, 0 ), MathF.PI / 2f + s / R );
+
+		(Vector3, Vector3) Arc( Vector3 c, float t )
+			=> (c + new Vector3( MathF.Cos( t ), MathF.Sin( t ), 0 ) * R, new Vector3( -MathF.Sin( t ), MathF.Cos( t ), 0 ));
+	}
+
+	/// <summary>Banking in degrees at distance s, blended smoothly across each straight/turn joint.</summary>
+	public float Banking( float s )
+	{
+		float S = StraightLength, turn = MathF.PI * TurnRadius;
+		s = ((s % Length) + Length) % Length;
+
+		// Joints between sections, and whether each section is a turn.
+		float[] joints = { 0, S, S + turn, 2 * S + turn, Length };
+		var section = s < S ? 0 : s < S + turn ? 1 : s < 2 * S + turn ? 2 : 3;
+		var inTurn = section % 2 == 1;
+		var toJoint = MathF.Min( s - joints[section], joints[section + 1] - s );
+
+		// signed: +ve deep in a turn, -ve deep in a straight; 0 at the joint.
+		var signed = inTurn ? toJoint : -toJoint;
+		var t = Math.Clamp( signed / BankTransitionLength + 0.5f, 0f, 1f );
+		t = t * t * (3f - 2f * t);
+		return MathX.Lerp( StraightBanking, TurnBanking, t );
+	}
+
+	void Rebuild()
+	{
+		if ( StraightLength <= 0 || TurnRadius <= TrackWidth || TrackWidth <= 0 ) return;
+
+		var verts = new List<Vertex>();
+		var positions = new List<Vector3>();
+		var indices = new List<int>();
+
+		var rows = (int)MathF.Ceiling( Length / 2f ); // a row every ~2 m
+		var inner = new Vector3[rows + 1];
+		var outer = new Vector3[rows + 1];
+
+		for ( var i = 0; i <= rows; i++ )
+		{
+			var s = Length * i / rows;
+			var (p, h) = Centerline( s );
+			var outward = new Vector3( h.y, -h.x, 0 ); // right of travel = outside of a left-turn oval
+			var bank = Banking( s ).DegreeToRadian();
+
+			// Inner edge sits on the infield (z=0); surface rises outward at the banking angle.
+			var innerEdge = p - outward * (TrackWidth / 2f);
+			inner[i] = innerEdge * M;
+			outer[i] = (innerEdge + outward * TrackWidth * MathF.Cos( bank ) + Vector3.Up * TrackWidth * MathF.Sin( bank )) * M;
+		}
+
+		var wallUp = Vector3.Up * WallHeight * M;
+		for ( var i = 0; i < rows; i++ )
+		{
+			var v = Length * i / rows;
+			var v2 = Length * (i + 1) / rows;
+			Quad( inner[i], outer[i], outer[i + 1], inner[i + 1], v, v2 );
+			Quad( outer[i], outer[i] + wallUp, outer[i + 1] + wallUp, outer[i + 1], v, v2 );
+		}
+
+		var material = TrackMaterial ?? Material.Load( "materials/dev/black_grid_8.vmat" );
+		var mesh = new Mesh( material );
+		mesh.CreateVertexBuffer( verts.Count, verts );
+		mesh.CreateIndexBuffer( indices.Count, indices );
+		var bounds = BBox.FromPoints( positions );
+		mesh.Bounds = bounds;
+
+		var model = Model.Builder
+			.AddMesh( mesh )
+			.AddCollisionMesh( positions, indices )
+			.WithSurface( "concrete" )
+			.Create();
+
+		GetOrAddComponent<ModelRenderer>().Model = model;
+		GetOrAddComponent<ModelCollider>().Model = model;
+
+		// Both windings, so the surface renders and collides from either side.
+		void Quad( Vector3 a, Vector3 b, Vector3 c, Vector3 d, float v, float v2 )
+		{
+			var n = Vector3.Cross( b - a, d - a ).Normal;
+			var tangent = (d - a).Normal;
+			foreach ( var sign in new[] { 1f, -1f } )
+			{
+				var start = verts.Count;
+				Add( a, 0, v ); Add( b, 1, v ); Add( c, 1, v2 ); Add( d, 0, v2 );
+				if ( sign > 0 ) indices.AddRange( new[] { start, start + 1, start + 2, start, start + 2, start + 3 } );
+				else indices.AddRange( new[] { start, start + 2, start + 1, start, start + 3, start + 2 } );
+
+				void Add( Vector3 pos, float u, float vv )
+				{
+					verts.Add( new Vertex( pos, n * sign, tangent, new Vector4( u * TrackWidth / 4f, vv / 4f, 0, 0 ) ) );
+					positions.Add( pos );
+				}
+			}
+		}
+	}
+}

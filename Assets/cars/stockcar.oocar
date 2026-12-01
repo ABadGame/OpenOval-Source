@@ -1,0 +1,28 @@
+{
+  "MassKg": 1590,
+  "PeakTorqueNm": 570,
+  "PeakTorqueRpm": 7000,
+  "RedlineRpm": 9200,
+  "IdleRpm": 1500,
+  "GearRatios": [
+    2.2,
+    1.6,
+    1.25,
+    1
+  ],
+  "FinalDrive": 3.9,
+  "DrivetrainEfficiency": 0.85,
+  "MaxBrakeForceN": 18000,
+  "BrakeBiasFront": 0.58,
+  "SpringRateFront": 90000,
+  "SpringRateRear": 70000,
+  "DamperRate": 6000,
+  "RestLength": 0.12,
+  "WheelRadius": 0.34,
+  "Grip": 1.35,
+  "MaxSteerDegrees": 18,
+  "DownforceClA": 2.4,
+  "DragCdA": 0.95,
+  "__references": [],
+  "__version": 0
+}
