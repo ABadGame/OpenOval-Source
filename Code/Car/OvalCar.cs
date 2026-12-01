@@ -42,16 +42,24 @@ public sealed class OvalCar : Component
 
 		var s = Setup;
 		var dt = Time.Delta;
-		var throttle = Input.Down( "Forward" ) ? 1f : 0f;
-		var brake = Input.Down( "Backward" ) ? 1f : 0f;
+		var (steerInput, throttle, brake) = DriverInput.Read();
 		var velocity = Body.GetVelocityAtPoint( WorldPosition ) / M;
 		var forwardSpeed = Vector3.Dot( velocity, WorldRotation.Forward );
 
-		// Lock shrinks ~1/speed past SteerLimitSpeed: full input at 115 mph is ~4°, roughly what a driver really uses.
-		var lockDeg = s.SteerLimitSpeed > 0
-			? Math.Clamp( s.MaxSteerDegrees * s.SteerLimitSpeed / MathF.Abs( forwardSpeed ), s.MinSteerDegrees, s.MaxSteerDegrees )
-			: s.MaxSteerDegrees;
-		var steer = _steer = _steer.Approach( Input.AnalogMove.y * lockDeg, s.SteerRateDegPerSec * dt ); // +Y = left
+		float steer;
+		if ( DriverInput.WheelMode )
+		{
+			// A real wheel: what the driver turns is what the tyres get.
+			steer = _steer = steerInput * s.MaxSteerDegrees;
+		}
+		else
+		{
+			// Keyboard/pad assists. Lock shrinks ~1/speed past SteerLimitSpeed: full input at 115 mph is ~4°, roughly what a driver really uses.
+			var lockDeg = s.SteerLimitSpeed > 0
+				? Math.Clamp( s.MaxSteerDegrees * s.SteerLimitSpeed / MathF.Abs( forwardSpeed ), s.MinSteerDegrees, s.MaxSteerDegrees )
+				: s.MaxSteerDegrees;
+			steer = _steer = _steer.Approach( steerInput * lockDeg, s.SteerRateDegPerSec * dt ); // +Y = left
+		}
 		SpeedMph = velocity.Length * 2.23694f;
 
 		// Automatic gearbox: shift up near redline, down when lugging.

@@ -32,7 +32,7 @@ public sealed class CarSetup : GameResource
 	[Property, Group( "Tires" )] public float Grip { get; set; } = 1.35f; // peak friction coefficient
 	[Property, Group( "Tires" )] public float MaxSteerDegrees { get; set; } = 18f;
 	[Property, Group( "Tires" )] public float SteerRateDegPerSec { get; set; } = 60f; // how fast the front wheels can turn
-	/// <summary>Above this speed (m/s) full input gives less lock, so keyboard/pad can't over-steer. 0 = off (for wheels).</summary>
+	/// <summary>Above this speed (m/s) full input gives less lock, so keyboard/pad can't over-steer. 0 = off. Ignored in wheel mode (oo_wheel 1).</summary>
 	[Property, Group( "Tires" )] public float SteerLimitSpeed { get; set; } = 12f;
 	[Property, Group( "Tires" )] public float MinSteerDegrees { get; set; } = 3f;
 

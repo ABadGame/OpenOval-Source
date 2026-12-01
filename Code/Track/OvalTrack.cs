@@ -16,8 +16,11 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 	[Property] public float BankTransitionLength { get; set; } = 120f;
 	[Property] public float WallHeight { get; set; } = 1.2f;
 	[Property] public float ApronWidth { get; set; } = 8f; // flat paved strip inside the racing surface; 0 = none
-	[Property] public Material TrackMaterial { get; set; }
-	[Property] public Material ApronMaterial { get; set; }
+	[Property] public float GroundMargin { get; set; } = 150f; // grass beyond the wall, m
+	[Property, Group( "Materials" )] public Material TrackMaterial { get; set; }
+	[Property, Group( "Materials" )] public Material ApronMaterial { get; set; }
+	[Property, Group( "Materials" )] public Material WallMaterial { get; set; }
+	[Property, Group( "Materials" )] public Material GroundMaterial { get; set; }
 
 	const float M = CarPhysics.InchesPerMeter;
 	// Paved surfaces sit this far (m) above the infield ground so the flat apron doesn't z-fight with it.
@@ -122,67 +125,146 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 		return MathX.Lerp( StraightBanking, TurnBanking, t );
 	}
 
+
+	/// <summary>
+	/// Point on the paved surface (track-local metres) at lap distance s, measured across from the
+	/// inner edge of the racing surface: negative = onto the flat apron, 0..TrackWidth = up the banking.
+	/// </summary>
+	public Vector3 SurfacePoint( float s, float across )
+	{
+		var (p, h) = Centerline( s );
+		var outward = new Vector3( h.y, -h.x, 0 ); // right of travel = outside of a left-turn oval
+		var innerEdge = p - outward * (TrackWidth / 2f) + Vector3.Up * SurfaceLift;
+		if ( across <= 0 ) return innerEdge + outward * across;
+
+		var bank = Banking( s ).DegreeToRadian();
+		return innerEdge + (outward * MathF.Cos( bank ) + Vector3.Up * MathF.Sin( bank )) * across;
+	}
+
+	/// <summary>One material's worth of geometry. Positions are track-local metres until Build.</summary>
 	sealed class MeshParts
 	{
+		public readonly Material Material;
+		public readonly bool Collides;
 		public readonly List<Vertex> Verts = new();
-		public readonly List<Vector3> Positions = new();
+		public readonly List<Vector3> Positions = new(); // inches, aligned with Verts
 		public readonly List<int> Indices = new();
+
+		public MeshParts( Material material, bool collides ) { Material = material; Collides = collides; }
+
+		/// <summary>Quad a-b-c-d (metres) with per-corner UVs, emitted with both windings so it shows and collides from either side.</summary>
+		public void Quad( Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 ta, Vector2 tb, Vector2 tc, Vector2 td, Color32 color )
+		{
+			var n = Vector3.Cross( b - a, d - a ).Normal;
+			var tangent = (d - a).Normal;
+			foreach ( var sign in new[] { 1f, -1f } )
+			{
+				var start = Verts.Count;
+				Add( a, ta ); Add( b, tb ); Add( c, tc ); Add( d, td );
+				Indices.AddRange( sign > 0
+					? new[] { start, start + 1, start + 2, start, start + 2, start + 3 }
+					: new[] { start, start + 2, start + 1, start, start + 3, start + 2 } );
+
+				void Add( Vector3 pos, Vector2 uv )
+				{
+					var v = new Vertex( pos * M, n * sign, tangent, new Vector4( uv.x, uv.y, 0, 0 ) ) { Color = color };
+					Verts.Add( v );
+					Positions.Add( pos * M );
+				}
+			}
+		}
 	}
 
 	void Rebuild()
 	{
 		if ( StraightLength <= 0 || TrackWidth <= 0 || ApronWidth < 0 || TurnRadius <= TrackWidth / 2f + ApronWidth ) return;
 
-		var track = new MeshParts();
-		var apron = new MeshParts();
+		const float tile = 4f;          // metres per texture repeat
+		const float paint = 0.008f;      // paint sits just above the surface
+		var white = new Color32( 255, 255, 255 );
+		var yellow = new Color32( 255, 200, 20 );
+		var black = new Color32( 20, 20, 20 );
+
+		var track = new MeshParts( TrackMaterial ?? Material.Load( "materials/generic/floor_asphalt_b.vmat" ), true );
+		var apron = new MeshParts( ApronMaterial ?? Material.Load( "materials/sbox/floor/concrete_glossy_used_blend.vmat" ), true );
+		var wall = new MeshParts( WallMaterial ?? Material.Load( "materials/sbox/wall/concrete_painted_a.vmat" ), true );
+		var ground = new MeshParts( GroundMaterial ?? Material.Load( "materials/grass/floor_grass_a.vmat" ), true );
+		// One mesh per paint colour: the stock vertex-colour material ignores vertex colours.
+		var paints = new Dictionary<Color32, MeshParts>();
+		MeshParts Paint( Color32 color )
+		{
+			if ( paints.TryGetValue( color, out var parts ) ) return parts;
+			var material = Material.Load( "materials/dev/primary_white.vmat" ).CreateCopy( $"openoval_paint_{color.r}_{color.g}_{color.b}" );
+			material.Set( "g_vColorTint", new Color( color.r / 255f, color.g / 255f, color.b / 255f ) );
+			return paints[color] = new MeshParts( material, false );
+		}
 
 		var rows = (int)MathF.Ceiling( Length / 2f ); // a row every ~2 m
-		var apronEdge = new Vector3[rows + 1];
-		var inner = new Vector3[rows + 1];
-		var outer = new Vector3[rows + 1];
-		var lift = Vector3.Up * SurfaceLift;
+		var up = Vector3.Up;
+		var lift = up * paint;
 
-		for ( var i = 0; i <= rows; i++ )
-		{
-			var s = Length * i / rows;
-			var (p, h) = Centerline( s );
-			var outward = new Vector3( h.y, -h.x, 0 ); // right of travel = outside of a left-turn oval
-			var bank = Banking( s ).DegreeToRadian();
-
-			// Flat apron runs in from the inner edge; the racing surface rises outward from it at the banking angle.
-			var innerEdge = p - outward * (TrackWidth / 2f) + lift;
-			apronEdge[i] = (innerEdge - outward * ApronWidth) * M;
-			inner[i] = innerEdge * M;
-			outer[i] = (innerEdge + outward * TrackWidth * MathF.Cos( bank ) + Vector3.Up * TrackWidth * MathF.Sin( bank )) * M;
-		}
-
-		var wallUp = Vector3.Up * WallHeight * M;
 		for ( var i = 0; i < rows; i++ )
 		{
-			var v = Length * i / rows;
-			var v2 = Length * (i + 1) / rows;
-			Quad( track, inner[i], outer[i], outer[i + 1], inner[i + 1], v, v2, TrackWidth );
-			Quad( track, outer[i], outer[i] + wallUp, outer[i + 1] + wallUp, outer[i + 1], v, v2, WallHeight );
-			if ( ApronWidth > 0 ) Quad( apron, apronEdge[i], inner[i], inner[i + 1], apronEdge[i + 1], v, v2, ApronWidth );
+			float s0 = Length * i / rows, s1 = Length * (i + 1) / rows;
+
+			// Surface strip between two "across" positions, UV'd by real distance so textures tile evenly.
+			void Strip( MeshParts to, float from, float toAcross, Color32 color, Vector3 offset = default )
+				=> to.Quad(
+					SurfacePoint( s0, from ) + offset, SurfacePoint( s0, toAcross ) + offset,
+					SurfacePoint( s1, toAcross ) + offset, SurfacePoint( s1, from ) + offset,
+					new( from / tile, s0 / tile ), new( toAcross / tile, s0 / tile ),
+					new( toAcross / tile, s1 / tile ), new( from / tile, s1 / tile ), color );
+
+			Strip( track, 0, TrackWidth, white );
+			if ( ApronWidth > 0 )
+			{
+				Strip( apron, -ApronWidth, 0, white );
+				Strip( Paint( white ), -ApronWidth, -ApronWidth + 0.25f, white, lift ); // apron's inner edge
+			}
+			Strip( Paint( yellow ), 0.1f, 0.45f, yellow, lift );                         // the yellow line at the bottom of the banking
+
+			// Outer wall standing on the top edge of the banking.
+			var w0 = SurfacePoint( s0, TrackWidth );
+			var w1 = SurfacePoint( s1, TrackWidth );
+			var h = up * WallHeight;
+			wall.Quad( w0, w0 + h, w1 + h, w1, new( s0 / 2f, 0 ), new( s0 / 2f, WallHeight / 2f ), new( s1 / 2f, WallHeight / 2f ), new( s1 / 2f, 0 ), white );
 		}
+
+		// Checkered start/finish line across apron and racing surface.
+		const float check = 0.6f;
+		var across = (int)MathF.Round( (TrackWidth + ApronWidth) / check );
+		var checkWidth = (TrackWidth + ApronWidth) / across;
+		for ( var row = 0; row < 2; row++ )
+			for ( var j = 0; j < across; j++ )
+			{
+				float sa = StartLineS - check + row * check, sb = sa + check;
+				float xa = -ApronWidth + j * checkWidth, xb = xa + checkWidth;
+				var color = (row + j) % 2 == 0 ? white : black;
+				Paint( color ).Quad( SurfacePoint( sa, xa ) + lift * 2, SurfacePoint( sa, xb ) + lift * 2, SurfacePoint( sb, xb ) + lift * 2, SurfacePoint( sb, xa ) + lift * 2,
+					default, default, default, default, color );
+			}
+
+		// Grass ground: infield and a margin around the outside, one big quad with tiled UVs.
+		var halfX = StraightLength / 2f + TurnRadius + TrackWidth + GroundMargin;
+		var halfY = TurnRadius + TrackWidth + GroundMargin;
+		ground.Quad( new( -halfX, -halfY, 0 ), new( halfX, -halfY, 0 ), new( halfX, halfY, 0 ), new( -halfX, halfY, 0 ),
+			new( -halfX / tile, -halfY / tile ), new( halfX / tile, -halfY / tile ), new( halfX / tile, halfY / tile ), new( -halfX / tile, halfY / tile ), white );
 
 		var builder = Model.Builder;
 		var collisionPositions = new List<Vector3>();
 		var collisionIndices = new List<int>();
-		var bounds = BBox.FromPoints( track.Positions.Concat( apron.Positions ) );
 
-		foreach ( var (parts, material) in new[] {
-			(track, TrackMaterial ?? Material.Load( "materials/dev/black_grid_8.vmat" )),
-			(apron, ApronMaterial ?? Material.Load( "materials/dev/gray_grid_8.vmat" )) } )
+		foreach ( var parts in new[] { track, apron, wall, ground }.Concat( paints.Values ) )
 		{
 			if ( parts.Verts.Count == 0 ) continue;
 
-			var mesh = new Mesh( material );
+			var mesh = new Mesh( parts.Material );
 			mesh.CreateVertexBuffer( parts.Verts.Count, parts.Verts );
 			mesh.CreateIndexBuffer( parts.Indices.Count, parts.Indices );
-			mesh.Bounds = bounds;
+			mesh.Bounds = BBox.FromPoints( parts.Positions );
 			builder.AddMesh( mesh );
 
+			if ( !parts.Collides ) continue;
 			var offset = collisionPositions.Count;
 			collisionPositions.AddRange( parts.Positions );
 			collisionIndices.AddRange( parts.Indices.Select( x => x + offset ) );
@@ -195,25 +277,5 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 
 		GetOrAddComponent<ModelRenderer>().Model = model;
 		GetOrAddComponent<ModelCollider>().Model = model;
-
-		// Both windings, so the surface renders and collides from either side.
-		static void Quad( MeshParts to, Vector3 a, Vector3 b, Vector3 c, Vector3 d, float v, float v2, float width )
-		{
-			var n = Vector3.Cross( b - a, d - a ).Normal;
-			var tangent = (d - a).Normal;
-			foreach ( var sign in new[] { 1f, -1f } )
-			{
-				var start = to.Verts.Count;
-				Add( a, 0, v ); Add( b, 1, v ); Add( c, 1, v2 ); Add( d, 0, v2 );
-				if ( sign > 0 ) to.Indices.AddRange( new[] { start, start + 1, start + 2, start, start + 2, start + 3 } );
-				else to.Indices.AddRange( new[] { start, start + 2, start + 1, start, start + 3, start + 2 } );
-
-				void Add( Vector3 pos, float u, float vv )
-				{
-					to.Verts.Add( new Vertex( pos, n * sign, tangent, new Vector4( u * width / 4f, vv / 4f, 0, 0 ) ) );
-					to.Positions.Add( pos );
-				}
-			}
-		}
 	}
 }
