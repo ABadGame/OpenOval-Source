@@ -3,7 +3,7 @@ namespace OpenOval;
 /// <summary>
 /// Builds a banked oval (two straights joined by two semicircles) with an outer wall,
 /// as a render + collision mesh. Counter-clockwise, so cars turn left.
-/// The front straight runs along -Y heading +X, centred on the origin.
+/// The front straight runs along -Y heading +X, centred on the origin. A flat apron lines the inside.
 /// All properties are metres/degrees. Quick test track; real tracks should be Hammer maps.
 /// </summary>
 public sealed class OvalTrack : Component, Component.ExecuteInEditor
@@ -15,9 +15,13 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 	[Property] public float StraightBanking { get; set; } = 5f;
 	[Property] public float BankTransitionLength { get; set; } = 120f;
 	[Property] public float WallHeight { get; set; } = 1.2f;
+	[Property] public float ApronWidth { get; set; } = 8f; // flat paved strip inside the racing surface; 0 = none
 	[Property] public Material TrackMaterial { get; set; }
+	[Property] public Material ApronMaterial { get; set; }
 
 	const float M = CarPhysics.InchesPerMeter;
+	// Paved surfaces sit this far (m) above the infield ground so the flat apron doesn't z-fight with it.
+	const float SurfaceLift = 0.02f;
 
 	public float Length => 2f * StraightLength + 2f * MathF.PI * TurnRadius;
 
@@ -50,7 +54,9 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 	{
 		var a = WorldTransform.PointToLocal( from ) / M;
 		var b = WorldTransform.PointToLocal( to ) / M;
-		var onFrontStraight = MathF.Abs( b.y + TurnRadius ) < TrackWidth;
+		// The line spans the paved width (apron + racing surface) plus a couple of metres of slack.
+		var offset = -b.y - TurnRadius;
+		var onFrontStraight = offset < TrackWidth / 2f + 2f && offset > -(TrackWidth / 2f + ApronWidth + 2f);
 		return onFrontStraight && a.x < 0 && b.x >= 0;
 	}
 
@@ -116,17 +122,25 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 		return MathX.Lerp( StraightBanking, TurnBanking, t );
 	}
 
+	sealed class MeshParts
+	{
+		public readonly List<Vertex> Verts = new();
+		public readonly List<Vector3> Positions = new();
+		public readonly List<int> Indices = new();
+	}
+
 	void Rebuild()
 	{
-		if ( StraightLength <= 0 || TurnRadius <= TrackWidth || TrackWidth <= 0 ) return;
+		if ( StraightLength <= 0 || TrackWidth <= 0 || ApronWidth < 0 || TurnRadius <= TrackWidth / 2f + ApronWidth ) return;
 
-		var verts = new List<Vertex>();
-		var positions = new List<Vector3>();
-		var indices = new List<int>();
+		var track = new MeshParts();
+		var apron = new MeshParts();
 
 		var rows = (int)MathF.Ceiling( Length / 2f ); // a row every ~2 m
+		var apronEdge = new Vector3[rows + 1];
 		var inner = new Vector3[rows + 1];
 		var outer = new Vector3[rows + 1];
+		var lift = Vector3.Up * SurfaceLift;
 
 		for ( var i = 0; i <= rows; i++ )
 		{
@@ -135,8 +149,9 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 			var outward = new Vector3( h.y, -h.x, 0 ); // right of travel = outside of a left-turn oval
 			var bank = Banking( s ).DegreeToRadian();
 
-			// Inner edge sits on the infield (z=0); surface rises outward at the banking angle.
-			var innerEdge = p - outward * (TrackWidth / 2f);
+			// Flat apron runs in from the inner edge; the racing surface rises outward from it at the banking angle.
+			var innerEdge = p - outward * (TrackWidth / 2f) + lift;
+			apronEdge[i] = (innerEdge - outward * ApronWidth) * M;
 			inner[i] = innerEdge * M;
 			outer[i] = (innerEdge + outward * TrackWidth * MathF.Cos( bank ) + Vector3.Up * TrackWidth * MathF.Sin( bank )) * M;
 		}
@@ -146,20 +161,35 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 		{
 			var v = Length * i / rows;
 			var v2 = Length * (i + 1) / rows;
-			Quad( inner[i], outer[i], outer[i + 1], inner[i + 1], v, v2 );
-			Quad( outer[i], outer[i] + wallUp, outer[i + 1] + wallUp, outer[i + 1], v, v2 );
+			Quad( track, inner[i], outer[i], outer[i + 1], inner[i + 1], v, v2, TrackWidth );
+			Quad( track, outer[i], outer[i] + wallUp, outer[i + 1] + wallUp, outer[i + 1], v, v2, WallHeight );
+			if ( ApronWidth > 0 ) Quad( apron, apronEdge[i], inner[i], inner[i + 1], apronEdge[i + 1], v, v2, ApronWidth );
 		}
 
-		var material = TrackMaterial ?? Material.Load( "materials/dev/black_grid_8.vmat" );
-		var mesh = new Mesh( material );
-		mesh.CreateVertexBuffer( verts.Count, verts );
-		mesh.CreateIndexBuffer( indices.Count, indices );
-		var bounds = BBox.FromPoints( positions );
-		mesh.Bounds = bounds;
+		var builder = Model.Builder;
+		var collisionPositions = new List<Vector3>();
+		var collisionIndices = new List<int>();
+		var bounds = BBox.FromPoints( track.Positions.Concat( apron.Positions ) );
 
-		var model = Model.Builder
-			.AddMesh( mesh )
-			.AddCollisionMesh( positions, indices )
+		foreach ( var (parts, material) in new[] {
+			(track, TrackMaterial ?? Material.Load( "materials/dev/black_grid_8.vmat" )),
+			(apron, ApronMaterial ?? Material.Load( "materials/dev/gray_grid_8.vmat" )) } )
+		{
+			if ( parts.Verts.Count == 0 ) continue;
+
+			var mesh = new Mesh( material );
+			mesh.CreateVertexBuffer( parts.Verts.Count, parts.Verts );
+			mesh.CreateIndexBuffer( parts.Indices.Count, parts.Indices );
+			mesh.Bounds = bounds;
+			builder.AddMesh( mesh );
+
+			var offset = collisionPositions.Count;
+			collisionPositions.AddRange( parts.Positions );
+			collisionIndices.AddRange( parts.Indices.Select( x => x + offset ) );
+		}
+
+		var model = builder
+			.AddCollisionMesh( collisionPositions, collisionIndices )
 			.WithSurface( "concrete" )
 			.Create();
 
@@ -167,21 +197,21 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 		GetOrAddComponent<ModelCollider>().Model = model;
 
 		// Both windings, so the surface renders and collides from either side.
-		void Quad( Vector3 a, Vector3 b, Vector3 c, Vector3 d, float v, float v2 )
+		static void Quad( MeshParts to, Vector3 a, Vector3 b, Vector3 c, Vector3 d, float v, float v2, float width )
 		{
 			var n = Vector3.Cross( b - a, d - a ).Normal;
 			var tangent = (d - a).Normal;
 			foreach ( var sign in new[] { 1f, -1f } )
 			{
-				var start = verts.Count;
+				var start = to.Verts.Count;
 				Add( a, 0, v ); Add( b, 1, v ); Add( c, 1, v2 ); Add( d, 0, v2 );
-				if ( sign > 0 ) indices.AddRange( new[] { start, start + 1, start + 2, start, start + 2, start + 3 } );
-				else indices.AddRange( new[] { start, start + 2, start + 1, start, start + 3, start + 2 } );
+				if ( sign > 0 ) to.Indices.AddRange( new[] { start, start + 1, start + 2, start, start + 2, start + 3 } );
+				else to.Indices.AddRange( new[] { start, start + 2, start + 1, start, start + 3, start + 2 } );
 
 				void Add( Vector3 pos, float u, float vv )
 				{
-					verts.Add( new Vertex( pos, n * sign, tangent, new Vector4( u * TrackWidth / 4f, vv / 4f, 0, 0 ) ) );
-					positions.Add( pos );
+					to.Verts.Add( new Vertex( pos, n * sign, tangent, new Vector4( u * width / 4f, vv / 4f, 0, 0 ) ) );
+					to.Positions.Add( pos );
 				}
 			}
 		}

@@ -68,7 +68,9 @@ public sealed class LapTimer : Component
 		var lapLength = Track.Length;
 		var spacing = lapLength / Checkpoints;
 		var distance = ((s - Track.StartLineS) % lapLength + lapLength) % lapLength; // metres since the line
-		var onTrack = MathF.Abs( offset ) <= Track.TrackWidth / 2f + EdgeTolerance;
+		// Paved = racing surface plus the apron inside it; the grass beyond either edge isn't.
+		var onTrack = offset <= Track.TrackWidth / 2f + EdgeTolerance
+			&& offset >= -(Track.TrackWidth / 2f + Track.ApronWidth + EdgeTolerance);
 
 		var checkpoint = _next * spacing;
 		if ( distance < checkpoint ) return;
