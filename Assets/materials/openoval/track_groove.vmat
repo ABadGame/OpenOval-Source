@@ -2,7 +2,7 @@
 {
 	"shader"		"shaders/complex.shader"
 	"TextureColor"		"materials/openoval/asphalt_track/asphalt_track_color.jpg"
-	"g_vColorTint"		"[0.620000 0.620000 0.640000 0.000000]"
+	"g_vColorTint"		"[0.760000 0.760000 0.770000 0.000000]"
 	"g_flModelTintAmount"		"1.000000"
 	"TextureNormal"		"materials/openoval/asphalt_track/asphalt_track_normal.jpg"
 	"TextureRoughness"		"materials/openoval/asphalt_track/asphalt_track_rough.jpg"
@@ -14,3 +14,4 @@
 	"g_vTexCoordScale"		"[1.000 1.000]"
 	"g_bFogEnabled"		"1"
 }
+

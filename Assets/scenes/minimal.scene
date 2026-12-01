@@ -628,6 +628,7 @@
                 "go": "28e4d389-4ece-4d21-a9fc-444060302f19",
                 "component_type": "OvalCar"
               },
+              "InteriorMesh": "models/stockcar/interior.obj",
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -635,6 +636,7 @@
               "OnComponentStart": null,
               "OnComponentUpdate": null,
               "PaintColor": "0.8,0.05,0.05,1",
+              "SteeringMesh": "models/stockcar/steering.obj",
               "TireWidth": 0.3,
               "TrimColor": "0.08,0.08,0.09,1",
               "WheelMesh": "models/stockcar/wheel.obj"
@@ -810,6 +812,31 @@
           "Static": false,
           "Surface": null,
           "SurfaceVelocity": "0,0,0"
+        },
+        {
+          "__type": "OpenOval.TrackFurniture",
+          "__guid": "cd272eff-b3cf-4a21-9a78-08606d798866",
+          "__enabled": true,
+          "Flags": 0,
+          "CatchFence": true,
+          "FenceHeight": 6.5,
+          "FlagStand": true,
+          "Grandstand": true,
+          "GrandstandLength": 230,
+          "GrandstandRows": 36,
+          "LightTowers": true,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "PitRoad": true,
+          "PitRoadWidth": 13,
+          "PitStallLength": 9,
+          "Safer": true,
+          "SaferDepth": 0.6,
+          "ScoringPylon": true
         }
       ],
       "Children": []

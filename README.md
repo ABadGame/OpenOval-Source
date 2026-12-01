@@ -24,6 +24,7 @@ A realistic, moddable stock car oval racing simulator built in [s&box](https://s
 | `Code/Race/PaceCar.cs` | Marks the pace car (spawned by `FieldSpawner`, driven by the race director). |
 | `Code/Race/Racer.cs` | Driver name and car number for the HUD and results (AI names are fictional). |
 | `Code/UI/ResultsScreen.razor` | Classification after you take the checkered flag: Race Again / Main Menu. |
+| `Code/Track/TrackFurniture.cs` | Everything around the racing surface, generated from the track shape: SAFER barrier, catch fence (original chain-link texture from `Tools/blender/build_textures.py`), front-stretch grandstand, pit road with pit wall and stalls, light towers, flag stand, scoring pylon. Each part can be switched off. |
 | `Code/Race/LapTimer.cs` | On the car: times laps at the track's start/finish line, keeps last and best. Laps only count if every checkpoint (16 by default) was passed in order on the racing surface, so infield cuts are void. |
 | `Code/UI/RaceHud.razor` | Sim-style HUD: black box (flag, position, lap, gap to leader, last/best lap), relative (cars around you on track with gaps in seconds), small dash (gear, speed, rpm). |
 | `Code/Track/OvalTrack.cs` | Parametric banked oval (straight length, turn radius, width, banking, flat inside apron) built as a mesh. Quick test track. |
@@ -49,7 +50,7 @@ The game starts on the main menu (`scenes/menu.scene`): **Quick Race** sets laps
 
 Keyboard and gamepad get steering assists (lock shrinks with speed, steering rate is limited). For a wheel, map it in Steam Input as above and run `oo_wheel 1` in the console (saved): steering then goes 1:1 to the front wheels, full wheel lock = the car's `MaxSteerDegrees`.
 
-**Camera adjustment** (per view, saved): I / K seat forward / back, J / L left / right, U / O up / down, Home / End tilt, [ / ] field of view, Backspace reset. These are rebindable input actions in the "Camera" group, so they can go on the numpad like other sims.
+**Cameras:** C / Y cycle forward / back through cockpit, roof cam, hood, bumper, chase, chase far, TV, blimp and rear roof cam (saved). Hold Z / X to glance left / right (both = look back), hold B for the rear view, hold the right mouse button to free-look (right stick on a gamepad). Per-view adjustment, saved: I / K forward / back, J / L left / right, U / O up / down, Home / End tilt, [ / ] field of view, Backspace reset. All are rebindable input actions in the "Camera" group (e.g. onto the numpad).
 
 AI difficulty: `oo_ai_strength 0`–`100` in the console (saved, default 50). On the test oval, 100 laps about 22.2 s and 40 about 23.4 s.
 

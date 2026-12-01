@@ -241,5 +241,6 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 
 		GetOrAddComponent<ModelRenderer>().Model = model;
 		GetOrAddComponent<ModelCollider>().Model = model;
+		GetComponent<TrackFurniture>()?.Rebuild(); // furniture follows the track shape
 	}
 }
