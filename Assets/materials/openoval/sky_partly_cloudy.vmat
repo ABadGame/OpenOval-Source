@@ -1,0 +1,7 @@
+"Layer0"
+{
+	"shader"		"shaders/sky.shader"
+	"SkyTexture"		"materials/openoval/sky/kloofendal_48d_partly_cloudy_puresky_2k.exr"
+	"g_flBrightnessExposureBias"		"0.000000"
+}
+

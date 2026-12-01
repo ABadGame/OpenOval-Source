@@ -45,7 +45,7 @@
       "Flags": 0,
       "Name": "Sun",
       "Position": "0,0,0",
-      "Rotation": "-0.127275169,0.244493321,0.443861246,0.85264951",
+      "Rotation": "-0.129059419,-0.385717988,0.289872199,-0.866336763",
       "Scale": "1,1,1",
       "Tags": "light_directional,light",
       "Enabled": true,
@@ -105,8 +105,8 @@
           "FogMode": "Enabled",
           "FogStrength": 1,
           "IncludeStaticShadowCasters": false,
-          "Intensity": 1.5,
-          "LightColor": "1,0.94,0.85,1",
+          "Intensity": 2,
+          "LightColor": "1,0.96,0.9,1",
           "MixedShadows": false,
           "OnComponentDestroy": null,
           "OnComponentDisabled": null,
@@ -155,8 +155,8 @@
           "OnComponentUpdate": null,
           "SkyIndirectLighting": true,
           "SkyMaterial": {
-            "Id": "e05fd285-6edd-4c7b-9b31-8a41a0265c3e",
-            "Path": "materials/skybox/skybox_day_01.vmat"
+            "Id": "f2605bd4-bf5b-40cd-baf0-9c842e8a19ad",
+            "Path": "materials/openoval/sky_partly_cloudy.vmat"
           },
           "Tint": "1,1,1,1"
         },
@@ -200,7 +200,7 @@
           "Flags": 0,
           "__version": 1,
           "AttenuationDistance": 60000,
-          "Color": "0.66,0.74,0.84,1",
+          "Color": "0.72,0.8,0.9,1",
           "ColorDirection": "1,0,0",
           "ColorScale": 1,
           "ColorSource": "Constant",
@@ -621,6 +621,7 @@
               "__guid": "b558219e-bc53-4e55-8cdf-cf1f7757a902",
               "__enabled": true,
               "Flags": 0,
+              "BodyMesh": "models/stockcar/body.obj",
               "Car": {
                 "_type": "component",
                 "component_id": "47412baf-44f7-4edd-a1ce-b832ae976a6c",
@@ -635,7 +636,8 @@
               "OnComponentUpdate": null,
               "PaintColor": "0.8,0.05,0.05,1",
               "TireWidth": 0.3,
-              "TrimColor": "0.08,0.08,0.09,1"
+              "TrimColor": "0.08,0.08,0.09,1",
+              "WheelMesh": "models/stockcar/wheel.obj"
             }
           ],
           "Children": []
@@ -738,6 +740,8 @@
           "ApronMaterial": null,
           "ApronWidth": 8,
           "BankTransitionLength": 120,
+          "GrooveFrom": 0.17,
+          "GrooveTo": 0.58,
           "GroundMargin": 2500,
           "GroundMaterial": null,
           "OnComponentDestroy": null,
@@ -922,7 +926,6 @@
           "__guid": "02e49713-0ff5-42f8-be0b-3e209c4474ea",
           "__enabled": true,
           "Flags": 0,
-          "CountdownSeconds": 4,
           "Laps": 10,
           "OnComponentDestroy": null,
           "OnComponentDisabled": null,
@@ -930,6 +933,9 @@
           "OnComponentFixedUpdate": null,
           "OnComponentStart": null,
           "OnComponentUpdate": null,
+          "PaceLaps": 1,
+          "PaceSpeed": 25,
+          "PeelOffBeforeLine": 350,
           "UseRaceSettings": true
         }
       ],

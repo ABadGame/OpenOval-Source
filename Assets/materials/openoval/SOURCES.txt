@@ -1,0 +1,19 @@
+CC0 assets from Poly Haven (https://polyhaven.com/license). No attribution required; credited anyway.
+
+asphalt_track/asphalt_track_color.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_track/asphalt_track_diff_2k.jpg
+asphalt_track/asphalt_track_normal.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_track/asphalt_track_nor_gl_2k.jpg
+asphalt_track/asphalt_track_rough.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_track/asphalt_track_rough_2k.jpg
+asphalt_track/asphalt_track_ao.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_track/asphalt_track_ao_2k.jpg
+asphalt_pit_lane/asphalt_pit_lane_color.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_pit_lane/asphalt_pit_lane_diff_2k.jpg
+asphalt_pit_lane/asphalt_pit_lane_normal.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_pit_lane/asphalt_pit_lane_nor_gl_2k.jpg
+asphalt_pit_lane/asphalt_pit_lane_rough.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_pit_lane/asphalt_pit_lane_rough_2k.jpg
+asphalt_pit_lane/asphalt_pit_lane_ao.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_pit_lane/asphalt_pit_lane_ao_2k.jpg
+concrete_wall_008/concrete_wall_008_color.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_008/concrete_wall_008_diff_2k.jpg
+concrete_wall_008/concrete_wall_008_normal.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_008/concrete_wall_008_nor_gl_2k.jpg
+concrete_wall_008/concrete_wall_008_rough.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_008/concrete_wall_008_rough_2k.jpg
+concrete_wall_008/concrete_wall_008_ao.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_008/concrete_wall_008_ao_2k.jpg
+leafy_grass/leafy_grass_color.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_diff_2k.jpg
+leafy_grass/leafy_grass_normal.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_nor_gl_2k.jpg
+leafy_grass/leafy_grass_rough.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_rough_2k.jpg
+leafy_grass/leafy_grass_ao.jpg  <- https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_ao_2k.jpg
+sky/kloofendal_48d_partly_cloudy_puresky_2k.exr  <- https://dl.polyhaven.org/file/ph-assets/HDRIs/exr/2k/kloofendal_48d_partly_cloudy_puresky_2k.exr

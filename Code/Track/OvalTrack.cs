@@ -17,6 +17,9 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 	[Property] public float WallHeight { get; set; } = 1.2f;
 	[Property] public float ApronWidth { get; set; } = 8f; // flat paved strip inside the racing surface; 0 = none
 	[Property] public float GroundMargin { get; set; } = 150f; // grass beyond the wall, m
+	/// <summary>Where the darker rubbered groove lies across the racing surface, as fractions of its width up from the bottom.</summary>
+	[Property, Range( 0, 1 )] public float GrooveFrom { get; set; } = 0.17f;
+	[Property, Range( 0, 1 )] public float GrooveTo { get; set; } = 0.58f;
 	[Property, Group( "Materials" )] public Material TrackMaterial { get; set; }
 	[Property, Group( "Materials" )] public Material ApronMaterial { get; set; }
 	[Property, Group( "Materials" )] public Material WallMaterial { get; set; }
@@ -155,15 +158,19 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 		if ( StraightLength <= 0 || TrackWidth <= 0 || ApronWidth < 0 || TurnRadius <= TrackWidth / 2f + ApronWidth ) return;
 
 		const float tile = 4f;          // metres per texture repeat
+		const float grassTile = 12f;    // grass repeats less often, so the tiling doesn't read as a grid from the car
 		const float paint = 0.008f;      // paint sits just above the surface
 		var white = new Color32( 255, 255, 255 );
 		var yellow = new Color32( 255, 200, 20 );
 		var black = new Color32( 20, 20, 20 );
 
-		var track = new MeshParts( TrackMaterial ?? Material.Load( "materials/generic/floor_asphalt_b.vmat" ), true );
-		var apron = new MeshParts( ApronMaterial ?? Material.Load( "materials/sbox/floor/concrete_glossy_used_blend.vmat" ), true );
-		var wall = new MeshParts( WallMaterial ?? Material.Load( "materials/sbox/wall/concrete_painted_a.vmat" ), true );
-		var ground = new MeshParts( GroundMaterial ?? Material.Load( "materials/grass/floor_grass_a.vmat" ), true );
+		// Scanned CC0 materials (Assets/materials/openoval, see SOURCES.txt there).
+		var track = new MeshParts( TrackMaterial ?? Material.Load( "materials/openoval/track_asphalt.vmat" ), true );
+		var groove = new MeshParts( Material.Load( "materials/openoval/track_groove.vmat" ), true );
+		var grooveEdge = new MeshParts( Material.Load( "materials/openoval/track_groove_edge.vmat" ), true );
+		var apron = new MeshParts( ApronMaterial ?? Material.Load( "materials/openoval/track_apron.vmat" ), true );
+		var wall = new MeshParts( WallMaterial ?? Material.Load( "materials/openoval/track_wall.vmat" ), true );
+		var ground = new MeshParts( GroundMaterial ?? Material.Load( "materials/openoval/track_grass.vmat" ), true );
 		// One mesh per paint colour: the stock vertex-colour material ignores vertex colours.
 		var paints = new Dictionary<Color32, MeshParts>();
 		MeshParts Paint( Color32 color )
@@ -189,7 +196,13 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 					new( from / tile, s0 / tile ), new( toAcross / tile, s0 / tile ),
 					new( toAcross / tile, s1 / tile ), new( from / tile, s1 / tile ), color );
 
-			Strip( track, 0, TrackWidth, white );
+			// Rubbered racing groove where the field runs (low to middle), feathered at both edges by a half-shade band.
+			float g0 = GrooveFrom * TrackWidth, g1 = GrooveTo * TrackWidth, feather = 1.5f;
+			Strip( track, 0, g0 - feather, white );
+			Strip( grooveEdge, g0 - feather, g0, white );
+			Strip( groove, g0, g1, white );
+			Strip( grooveEdge, g1, g1 + feather, white );
+			Strip( track, g1 + feather, TrackWidth, white );
 			if ( ApronWidth > 0 )
 			{
 				Strip( apron, -ApronWidth, 0, white );
@@ -222,9 +235,9 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 		var halfX = StraightLength / 2f + TurnRadius + TrackWidth + GroundMargin;
 		var halfY = TurnRadius + TrackWidth + GroundMargin;
 		ground.Quad( new( -halfX, -halfY, 0 ), new( halfX, -halfY, 0 ), new( halfX, halfY, 0 ), new( -halfX, halfY, 0 ),
-			new( -halfX / tile, -halfY / tile ), new( halfX / tile, -halfY / tile ), new( halfX / tile, halfY / tile ), new( -halfX / tile, halfY / tile ), white );
+			new( -halfX / grassTile, -halfY / grassTile ), new( halfX / grassTile, -halfY / grassTile ), new( halfX / grassTile, halfY / grassTile ), new( -halfX / grassTile, halfY / grassTile ), white );
 
-		var model = MeshParts.Build( new[] { track, apron, wall, ground }.Concat( paints.Values ), "concrete" );
+		var model = MeshParts.Build( new[] { track, groove, grooveEdge, apron, wall, ground }.Concat( paints.Values ), "concrete" );
 
 		GetOrAddComponent<ModelRenderer>().Model = model;
 		GetOrAddComponent<ModelCollider>().Model = model;

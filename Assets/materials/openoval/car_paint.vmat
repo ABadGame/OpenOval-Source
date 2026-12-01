@@ -1,0 +1,11 @@
+"Layer0"
+{
+	"shader"		"shaders/complex.shader"
+	"TextureColor"		"[1.000000 1.000000 1.000000 0.000000]"
+	"g_vColorTint"		"[1.000000 1.000000 1.000000 0.000000]"
+	"TextureNormal"		"[0.500000 0.500000 1.000000 0.000000]"
+	"TextureRoughness"		"[0.180000 0.180000 0.180000 0.000000]"
+	"TextureAmbientOcclusion"		"[1.000000 1.000000 1.000000 0.000000]"
+	"g_flMetalness"		"0.000000"
+	"g_bFogEnabled"		"1"
+}

@@ -207,14 +207,14 @@ public sealed class CarBody : Component, Component.ExecuteInEditor
 	/// <summary>Material for each OBJ material group; paint takes the car's colour.</summary>
 	Material GroupMaterial( string group ) => group switch
 	{
-		"paint" => MeshParts.Tinted( "materials/dev/dev_nonmetal_rough20.vmat", PaintColor ),
-		"glass" => MeshParts.Tinted( "materials/dev/dev_nonmetal_rough00.vmat", new Color( 0.03f, 0.04f, 0.05f ) ),
-		"light_front" => MeshParts.Tinted( "materials/dev/dev_nonmetal_rough20.vmat", new Color( 0.92f, 0.9f, 0.78f ) ),
-		"light_rear" => MeshParts.Tinted( "materials/dev/dev_nonmetal_rough20.vmat", new Color( 0.75f, 0.06f, 0.05f ) ),
-		"tire" => MeshParts.Tinted( "materials/dev/dev_nonmetal_rough90.vmat", new Color( 0.035f, 0.035f, 0.035f ) ),
-		"rim" => MeshParts.Tinted( "materials/dev/dev_metal_rough40.vmat", new Color( 0.12f, 0.12f, 0.13f ) ),
-		"lug" => MeshParts.Tinted( "materials/dev/dev_metal_rough20.vmat", new Color( 0.8f, 0.8f, 0.82f ) ),
-		_ => MeshParts.Tinted( "materials/dev/dev_nonmetal_rough60.vmat", TrimColor ), // trim and anything unknown
+		"paint" => MeshParts.Tinted( "materials/openoval/car_paint.vmat", PaintColor ),
+		"glass" => MeshParts.Tinted( "materials/openoval/car_glass.vmat", new Color( 0.025f, 0.03f, 0.035f ) ),
+		"light_front" => MeshParts.Tinted( "materials/openoval/car_paint.vmat", new Color( 0.92f, 0.9f, 0.78f ) ),
+		"light_rear" => MeshParts.Tinted( "materials/openoval/car_paint.vmat", new Color( 0.75f, 0.06f, 0.05f ) ),
+		"tire" => MeshParts.Tinted( "materials/openoval/car_rubber.vmat", new Color( 0.035f, 0.035f, 0.035f ) ),
+		"rim" => MeshParts.Tinted( "materials/openoval/car_rim.vmat", new Color( 0.12f, 0.12f, 0.13f ) ),
+		"lug" => MeshParts.Tinted( "materials/openoval/car_chrome.vmat", new Color( 0.85f, 0.85f, 0.87f ) ),
+		_ => MeshParts.Tinted( "materials/openoval/car_trim.vmat", TrimColor ), // trim and anything unknown
 	};
 
 	/// <summary>Build a model from an OBJ, one mesh per material group.</summary>
