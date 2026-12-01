@@ -1,3 +1,4 @@
+// Sim-style HUD: small, dense, monochrome; colour only where it carries meaning (flags, lapped cars).
 RaceHud
 {
     position: absolute;
@@ -6,49 +7,108 @@ RaceHud
     right: 0;
     bottom: 0;
     font-family: "Roboto Mono";
-    color: white;
+    color: #e8e8e8;
     pointer-events: none;
 
-    .laps, .speedo
+    .box
     {
         position: absolute;
         flex-direction: column;
-        padding: 14px 20px;
-        background-color: rgba( 0, 0, 0, 0.6 );
-        border-radius: 8px;
+        background-color: rgba( 8, 8, 10, 0.78 );
+        border: 1px solid rgba( 255, 255, 255, 0.08 );
     }
 
-    .laps
-    {
-        top: 32px;
-        left: 32px;
-        gap: 4px;
+    .k { color: #8a8a8a; font-size: 12px; font-weight: bold; }
 
-        .row
+    .blackbox
+    {
+        top: 24px;
+        left: 24px;
+        width: 330px;
+        padding: 8px 12px;
+        gap: 6px;
+        font-size: 15px;
+
+        .flag-row { align-items: center; gap: 8px; }
+
+        .flag
         {
-            gap: 18px;
-            font-size: 22px;
-            align-items: baseline;
-            white-space: nowrap;
+            width: 14px;
+            height: 14px;
+            border: 1px solid rgba( 255, 255, 255, 0.4 );
+
+            &.green { background-color: #2f9e44; }
+            &.yellow { background-color: #fab005; }
+            &.white { background-color: #f1f3f5; }
+            &.checkered
+            {
+                background: linear-gradient( 90deg, #fff 0%, #fff 50%, #111 50%, #111 100% );
+            }
         }
 
-        .label { width: 90px; flex-shrink: 0; color: #aaa; font-weight: bold; }
-        .value { flex-shrink: 0; }
-        .mph { flex-shrink: 0; margin-left: 14px; }
-        .current .value { font-size: 30px; font-weight: bold; }
-        .best .value { color: #6f6; }
-        .invalid .value, .invalid .mph { color: #f55; }
-        .mph { font-size: 16px; color: #aaa; }
+        .flag-text { font-size: 13px; font-weight: bold; letter-spacing: 1px; }
+
+        .stats { gap: 16px; }
+        .stat { align-items: baseline; gap: 4px; }
+        .v { font-size: 22px; font-weight: bold; color: white; }
+        .v.small { font-size: 15px; }
+        .of { font-size: 13px; color: #8a8a8a; }
+
+        .times { gap: 8px; align-items: baseline; }
+        .t { margin-right: 10px; }
+        .t.best { color: #b2f2bb; }
+        .t.invalid { color: #ff8787; text-decoration: line-through; }
     }
 
-    .speedo
+    .relative
     {
-        bottom: 32px;
-        right: 32px;
-        align-items: flex-end;
+        top: 50%;
+        right: 24px;
+        width: 300px;
+        padding: 4px 0;
+        font-size: 14px;
+        transform: translateY( -50% );
 
-        .speed { font-size: 72px; font-weight: bold; }
-        .unit { font-size: 18px; color: #aaa; margin-top: -8px; }
-        .drive { gap: 18px; font-size: 18px; margin-top: 6px; color: #ddd; }
+        .rel
+        {
+            padding: 2px 10px;
+            gap: 8px;
+            white-space: nowrap;
+
+            &.me { background-color: rgba( 255, 255, 255, 0.14 ); font-weight: bold; }
+            &.lapup .name, &.lapup .num { color: #ff8787; }    // a lap up on you
+            &.lapdown .name, &.lapdown .num { color: #74c0fc; } // you're a lap up on them
+        }
+
+        .pos { width: 22px; justify-content: flex-end; color: #8a8a8a; }
+        .num { width: 30px; justify-content: flex-end; color: #fab005; }
+        .name { flex-grow: 1; }
+        .gap { width: 50px; justify-content: flex-end; }
+    }
+
+    .dash
+    {
+        bottom: 24px;
+        left: 50%;
+        transform: translateX( -50% );
+        flex-direction: row;
+        align-items: center;
+        padding: 6px 14px;
+        gap: 14px;
+
+        .gear { font-size: 34px; font-weight: bold; width: 26px; justify-content: center; }
+        .right { flex-direction: column; gap: 4px; }
+        .speed { font-size: 22px; font-weight: bold; align-items: baseline; gap: 6px; }
+        .unit { font-size: 12px; color: #8a8a8a; font-weight: normal; }
+
+        .rpmbar
+        {
+            width: 160px;
+            height: 6px;
+            background-color: rgba( 255, 255, 255, 0.12 );
+
+            .fill { height: 100%; background-color: #e8e8e8; }
+            .fill.shift { background-color: #ff6b6b; }
+        }
     }
 }

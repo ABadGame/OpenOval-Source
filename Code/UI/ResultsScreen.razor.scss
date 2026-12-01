@@ -1,0 +1,82 @@
+ResultsScreen
+{
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    justify-content: center;
+    align-items: center;
+    font-family: Poppins;
+    color: white;
+    pointer-events: none;
+
+    &.open
+    {
+        pointer-events: all;
+        background-color: rgba( 0, 0, 0, 0.6 );
+        backdrop-filter: blur( 4px );
+    }
+
+    .panel
+    {
+        flex-direction: column;
+        width: 760px;
+        max-height: 90%;
+        gap: 10px;
+    }
+
+    .heading { font-size: 26px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; }
+    .sub { font-size: 16px; color: #bbb; margin-top: -8px; margin-bottom: 6px; }
+
+    .table
+    {
+        flex-direction: column;
+        overflow: scroll;
+        background-color: rgba( 0, 0, 0, 0.45 );
+        font-family: "Roboto Mono";
+        font-size: 17px;
+
+        .row
+        {
+            padding: 5px 16px;
+            gap: 12px;
+            white-space: nowrap;
+
+            &:nth-child( even ) { background-color: rgba( 255, 255, 255, 0.04 ); }
+            &.me { background-color: rgba( 217, 72, 15, 0.85 ); font-weight: bold; }
+            &.header { color: #999; font-size: 13px; font-weight: bold; }
+        }
+
+        .pos { width: 40px; justify-content: flex-end; }
+        .num { width: 56px; color: #f5a623; }
+        .name { flex-grow: 1; }
+        .laps { width: 60px; justify-content: flex-end; }
+        .gap { width: 140px; justify-content: flex-end; }
+    }
+
+    .actions
+    {
+        margin-top: 8px;
+        gap: 12px;
+
+        .button
+        {
+            flex-grow: 1;
+            justify-content: center;
+            padding: 12px 22px;
+            font-size: 20px;
+            font-weight: 700;
+            background-color: rgba( 255, 255, 255, 0.1 );
+            cursor: pointer;
+
+            &:hover { background-color: rgba( 255, 255, 255, 0.2 ); }
+
+            &.primary
+            {
+                background-color: #d9480f;
+                &:hover { background-color: #f05a1a; }
+            }
+        }
+    }
+}

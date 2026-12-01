@@ -12,7 +12,7 @@ A realistic, moddable stock car oval racing simulator built in [s&box](https://s
 | `Code/Car/CarBody.cs` | Procedural stock car body (lofted from cross-sections, paint colour settable) and wheels that steer, roll and follow the suspension. Visual only. |
 | `Code/Util/MeshParts.cs` | Small helper for building procedural meshes (used by the track and the car body). |
 | `Code/Car/DriverInput.cs` | Keyboard / gamepad / wheel input, and the `oo_wheel` setting. |
-| `Code/Car/ChaseCamera.cs` | Simple follow camera. |
+| `Code/Car/ChaseCamera.cs` | Driving camera: cockpit, hood, bumper and chase views (C / right-stick click to cycle, saved as `oo_camera`). |
 | `Code/Car/PlayerDriver.cs` | Feeds your keyboard / gamepad / wheel into the car you drive. |
 | `Code/Race/AiDriver.cs` | AI opponent: holds a racing lane, sets corner speed from radius/banking/grip/downforce, keeps a safe gap, passes on the straights, catches slides, and resets itself after a crash. Uses the same car physics as the player. |
 | `Code/Race/FieldSpawner.cs` | On play, fills a two-wide grid ahead of the player with AI copies of the player's car in different colours (`Opponents`, default 15). |
@@ -20,8 +20,12 @@ A realistic, moddable stock car oval racing simulator built in [s&box](https://s
 | `Code/UI/MainMenu.razor` | Main menu: Quick Race setup, Settings, Quit. |
 | `Code/UI/PauseMenu.razor` | In-race pause (Esc): freezes the race; Resume, Restart, Main Menu, Quit. |
 | `Code/UI/TvCamera.cs` | Broadcast-style trackside camera used behind the menu. |
+| `Code/Race/RaceDirector.cs` | Runs the race: rolling start behind the pace car (pace lap, pace car to the apron in turn 4, green at the line), laps, running order, checkered flag, finishing order and gaps. |
+| `Code/Race/PaceCar.cs` | Marks the pace car (spawned by `FieldSpawner`, driven by the race director). |
+| `Code/Race/Racer.cs` | Driver name and car number for the HUD and results (AI names are fictional). |
+| `Code/UI/ResultsScreen.razor` | Classification after you take the checkered flag: Race Again / Main Menu. |
 | `Code/Race/LapTimer.cs` | On the car: times laps at the track's start/finish line, keeps last and best. Laps only count if every checkpoint (16 by default) was passed in order on the racing surface, so infield cuts are void. |
-| `Code/UI/RaceHud.razor` | HUD: lap clock, last/best lap with average mph, speedometer, gear, rpm. |
+| `Code/UI/RaceHud.razor` | Sim-style HUD: black box (flag, position, lap, gap to leader, last/best lap), relative (cars around you on track with gaps in seconds), small dash (gear, speed, rpm). |
 | `Code/Track/OvalTrack.cs` | Parametric banked oval (straight length, turn radius, width, banking, flat inside apron) built as a mesh. Quick test track. |
 
 ## Setting up a car in the editor
@@ -33,7 +37,7 @@ A realistic, moddable stock car oval racing simulator built in [s&box](https://s
 
 ## Playing
 
-The game starts on the main menu (`scenes/menu.scene`): **Quick Race** sets the number of opponents and AI difficulty and starts a race in `scenes/minimal.scene`; **Settings** has steering-wheel mode and AI difficulty. All choices are saved. In a race, **Esc** pauses (Resume, Restart Race, Main Menu, Quit).
+The game starts on the main menu (`scenes/menu.scene`): **Quick Race** sets laps, the number of opponents and AI difficulty and starts a race in `scenes/minimal.scene`; **Settings** has steering-wheel mode and AI difficulty. All choices are saved. Races use a rolling start: one pace lap two-wide behind the pace car, which drops to the apron in turn 4; hold your position until the green at the line. In a race, **C** cycles cockpit / hood / bumper / chase views and **Esc** pauses (Resume, Restart Race, Main Menu, Quit).
 
 ## Controls
 
@@ -49,9 +53,23 @@ AI difficulty: `oo_ai_strength 0`–`100` in the console (saved, default 50). On
 
 Run `oo_selftest` in the console to check the physics math.
 
+## Car model
+
+The stock car is an original, unbadged Gen-4/COT-style design generated in Blender by
+[`Tools/blender/build_stockcar.py`](Tools/blender/build_stockcar.py), which writes `Assets/models/stockcar/body.obj`
+and `wheel.obj`. The game loads these at runtime (`CarBody.BodyMesh` / `WheelMesh`). To regenerate after changing the shape:
+
+```
+blender --background --factory-startup --python Tools/blender/build_stockcar.py -- Assets/models/stockcar [preview_render_dir]
+```
+
+A car OBJ uses car space in metres (+X forward, +Y left, +Z up, road at z = 0, wheel centres at x = ±1.397, y = ±0.889)
+and `usemtl` groups `paint`, `glass`, `trim`, `light_front`, `light_rear`; a wheel OBJ has its axle along Y, outer face toward +Y,
+groups `tire`, `rim`, `lug`. `paint` UVs follow a four-view livery template (left side, right side, top, front/rear).
+
 ## Modding
 
-- **Cars:** a new car is just a new `.oocar` asset — no code needed.
+- **Cars:** a new car is just a new `.oocar` asset — no code needed. A new body shape is an OBJ following the layout above, made in any 3D tool.
 - **Tracks:** build ovals as Hammer maps; the car drives on any collision surface, banking included.
 - **Physics:** swap `CarPhysics` functions for your own model.
 

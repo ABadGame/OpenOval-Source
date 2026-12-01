@@ -26,6 +26,15 @@ public sealed class AiDriver : Component
 
 	public OvalCar Car { get; private set; }
 
+	/// <summary>Starting row (0 = front). Under pace this driver holds that slot behind the pace car.</summary>
+	public int GridRow { get; set; }
+
+	/// <summary>Hard speed cap (m/s) set from outside, e.g. by the race director for the pace car. Null = none.</summary>
+	public float? SpeedCap { get; set; }
+
+	/// <summary>Forced lane (fraction of width; negative = onto the apron/infield). Null = race normally.</summary>
+	public float? LaneOverride { get; set; }
+
 	/// <summary>How many times this driver has had to put itself back on track.</summary>
 	public int Resets { get; private set; }
 
@@ -80,13 +89,29 @@ public sealed class AiDriver : Component
 			targetSpeed = MathF.Min( targetSpeed, limit );
 		}
 
+		// Under pace (formation lap): hold our grid slot behind the pace reference, two-wide, no passing.
+		var director = RaceDirector.Current;
+		var pacing = director is { State: RaceDirector.Phase.Pace } && LaneOverride is null;
+		if ( pacing )
+		{
+			var slot = director.PaceProgress - (GridRow + 1) * director.RowSpacing;
+			var behind = slot - director.ProgressOf( Car );
+			targetSpeed = MathF.Min( targetSpeed, director.PaceSpeed + Math.Clamp( behind * 0.5f, -8f, 8f ) );
+			_lane = PreferredLane;
+			_slowFor = 0; // rolling away from a standstill isn't "stalled"
+		}
+
+		// Told where to be and how fast (the pace car).
+		if ( LaneOverride is { } forcedLane ) _lane = forcedLane;
+		if ( SpeedCap is { } cap ) { targetSpeed = MathF.Min( targetSpeed, cap ); _slowFor = 0; }
+
 		// Stuck behind someone in our lane and closing? Go round, if the other lane is clear well behind and ahead.
 		// Lane changes happen on the straights only: sliding across 24° banking at speed is how spins start.
 		var onStraight = float.IsInfinity( Track.CornerRadius( s ) ) && float.IsInfinity( Track.CornerRadius( s + 60f ) );
 		var blocker = ahead[1];
 		// Something much slower (crashed, stalled) closing fast is an emergency: swerve wherever we are.
-		var emergency = blocker is { } e && e.Speed < speed - 10f && e.Gap < speed * 2f;
-		var canMove = (onStraight && _holdLane <= 0f) || emergency;
+		var emergency = blocker is { } e && e.Speed < speed - 10f && e.Gap < speed * 2f && !pacing;
+		var canMove = ((onStraight && _holdLane <= 0f) || emergency) && !pacing && LaneOverride is null;
 		if ( canMove && blocker is { } b && b.Gap < MathF.Max( safeGap + 20f, emergency ? speed * 2f : 0f ) && speed > b.Speed - 1f )
 		{
 			var escape = LaneFractions.Where( l => l != _lane && MathF.Abs( l - _lane ) < 0.3f && Nearest( s, l, -12f, safeGap + 25f ) is null )

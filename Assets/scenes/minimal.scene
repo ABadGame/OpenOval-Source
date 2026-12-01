@@ -556,6 +556,20 @@
           "OnComponentFixedUpdate": null,
           "OnComponentStart": null,
           "OnComponentUpdate": null
+        },
+        {
+          "__type": "OpenOval.Racer",
+          "__guid": "3cf482ee-ef95-4581-8afe-1c589ab18958",
+          "__enabled": true,
+          "Flags": 0,
+          "DriverName": "You",
+          "Number": 7,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
         }
       ],
       "Children": [
@@ -855,6 +869,18 @@
           "OnComponentFixedUpdate": null,
           "OnComponentStart": null,
           "OnComponentUpdate": null
+        },
+        {
+          "__type": "OpenOval.ResultsScreen",
+          "__guid": "d51fbdc1-a7e3-4fff-9f9f-13ece50eb274",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
         }
       ],
       "Children": []
@@ -880,7 +906,7 @@
           "__guid": "449bc02e-44a8-4df4-a878-4908e5ae2add",
           "__enabled": true,
           "Flags": 0,
-          "FirstRowAhead": 15,
+          "FirstRowBehind": 12,
           "OnComponentDestroy": null,
           "OnComponentDisabled": null,
           "OnComponentEnabled": null,
@@ -889,6 +915,21 @@
           "OnComponentUpdate": null,
           "Opponents": 15,
           "RowSpacing": 9,
+          "UseRaceSettings": true
+        },
+        {
+          "__type": "OpenOval.RaceDirector",
+          "__guid": "02e49713-0ff5-42f8-be0b-3e209c4474ea",
+          "__enabled": true,
+          "Flags": 0,
+          "CountdownSeconds": 4,
+          "Laps": 10,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
           "UseRaceSettings": true
         }
       ],

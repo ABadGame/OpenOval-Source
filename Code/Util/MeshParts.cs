@@ -30,6 +30,31 @@ public sealed class MeshParts
 	public void Quad( Vector3 a, Vector3 b, Vector3 c, Vector3 d )
 		=> Quad( a, b, c, d, default, default, default, default, new Color32( 255, 255, 255 ) );
 
+	/// <summary>
+	/// One smooth-shaded, single-sided triangle (metres) with per-corner normals and UVs, e.g. from an OBJ.
+	/// <paramref name="mirrorY"/> mirrors it left↔right (and fixes the winding so it still faces out).
+	/// </summary>
+	public void SmoothTri( ObjMesh.Corner a, ObjMesh.Corner b, ObjMesh.Corner c, bool mirrorY = false )
+	{
+		var corners = mirrorY ? new[] { Mirror( a ), Mirror( c ), Mirror( b ) } : new[] { a, b, c };
+		var tangent = (corners[1].Position - corners[0].Position).Normal;
+
+		// Both windings, each with matching normals, like Face(): whichever the engine treats as front, the
+		// visible side is lit correctly. (Single-sided in one order showed the car's inside surfaces.)
+		// shortcut: doubles the triangle count; go single-sided once the engine's winding is pinned down.
+		foreach ( var (order, flip) in new[] { (new[] { 0, 1, 2 }, 1f), (new[] { 0, 2, 1 }, -1f) } )
+			foreach ( var k in order )
+			{
+				var v = corners[k];
+				Indices.Add( Verts.Count );
+				Verts.Add( new Vertex( v.Position * M, v.Normal * flip, tangent, new Vector4( v.Uv.x, v.Uv.y, 0, 0 ) ) { Color = new Color32( 255, 255, 255 ) } );
+				Positions.Add( v.Position * M );
+			}
+
+		static ObjMesh.Corner Mirror( ObjMesh.Corner v ) => new(
+			v.Position.WithY( -v.Position.y ), v.Normal.WithY( -v.Normal.y ), v.Uv );
+	}
+
 	public void Tri( Vector3 a, Vector3 b, Vector3 c )
 		=> Face( new[] { a, b, c }, new Vector2[3], new Color32( 255, 255, 255 ), new[] { 0, 1, 2 } );
 

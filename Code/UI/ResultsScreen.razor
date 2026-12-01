@@ -1,0 +1,54 @@
+@using Sandbox;
+@using Sandbox.UI;
+@inherits PanelComponent
+@namespace OpenOval
+
+@* Root always exists; the backdrop and mouse capture only apply while shown (see PauseMenu). *@
+<root class="@(IsShown ? "open" : "")">
+    @if ( IsShown && Director is { } d )
+    {
+        <div class="panel">
+            <div class="heading">Race Results</div>
+            <div class="sub">@Subtitle( d )</div>
+
+            <div class="table">
+                <div class="row header">
+                    <span class="pos">POS</span><span class="num">CAR</span><span class="name">DRIVER</span><span class="laps">LAPS</span><span class="gap">TIME / GAP</span>
+                </div>
+                @foreach ( var e in d.Standings )
+                {
+                    <div class="row @(e.Racer?.IsPlayer == true ? "me" : "")">
+                        <span class="pos">@e.Position</span>
+                        <span class="num">#@e.Number</span>
+                        <span class="name">@e.Name</span>
+                        <span class="laps">@d.LapsCompleted( e )</span>
+                        <span class="gap">@(e.Finished ? d.Gap( e ) : "running")</span>
+                    </div>
+                }
+            </div>
+
+            <div class="actions">
+                <div class="button" onclick=@(() => RaceSettings.ToMenu( Scene ))>Main Menu</div>
+                <div class="button primary" onclick=@(() => RaceSettings.StartRace( Scene ))>Race Again</div>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    RaceDirector Director => RaceDirector.Current;
+
+    // One string: mixing text and @values inline split them into separately laid-out pieces.
+    static string Subtitle( RaceDirector d )
+    {
+        var winner = d.Standings.FirstOrDefault();
+        var time = winner is { Finished: true } ? RaceDirector.FormatTime( winner.FinishTime ) : "—";
+        return $"Test Oval · {d.RaceLaps} laps · winner's time {time}";
+    }
+
+    /// <summary>A few seconds after the player takes the checkered flag.</summary>
+    bool IsShown => Director?.Player is { Finished: true } me && Director.RaceTime - me.FinishTime > 3f;
+
+    protected override int BuildHash() => System.HashCode.Combine( IsShown, IsShown ? string.Join( ",", Director.Standings.Select( e => $"{e.Number}{e.Finished}" ) ) : "" );
+}

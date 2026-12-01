@@ -50,6 +50,14 @@ public sealed class CarBody : Component, Component.ExecuteInEditor
 
 	readonly GameObject[] _wheels = new GameObject[4];
 
+	/// <summary>Cockpit interior (dash, pillars, roof, doors). Built hidden; the camera shows it for the player in cockpit view.</summary>
+	public GameObject Cockpit { get; private set; }
+	GameObject _steeringWheel;
+
+	/// <summary>Driver's eye, in body space (metres, z up from the road): left seat, as in a stock car.</summary>
+	public static readonly Vector3 EyePosition = new( -0.35f, 0.38f, 1.08f );
+	const float SteeringRatio = 15f; // wheel degrees per degree at the tyres
+
 	protected override void OnEnabled()
 	{
 		Car ??= GetComponentInParent<OvalCar>();
@@ -61,6 +69,117 @@ public sealed class CarBody : Component, Component.ExecuteInEditor
 	protected override void OnDisabled()
 	{
 		foreach ( var w in _wheels ) w?.Destroy();
+		Cockpit?.Destroy();
+	}
+
+	/// <summary>
+	/// Cockpit view on/off for this car: interior shown, exterior shell switched off entirely. Not drawn as a
+	/// shadow-caster either: the shell is closed (solid glass), so its shadow put the whole interior in the dark.
+	/// (RenderType.Off only stops shadow casting; the renderer has to be disabled to hide the shell.)
+	/// Wheels stay as shadows only; they don't block light into the cabin.
+	/// </summary>
+	public void SetCockpitView( bool on )
+	{
+		if ( Cockpit is not null ) Cockpit.Enabled = on;
+		if ( GetComponent<ModelRenderer>() is { } body ) body.Enabled = !on;
+		var wheelType = on ? ModelRenderer.ShadowRenderType.ShadowsOnly : ModelRenderer.ShadowRenderType.On;
+		foreach ( var w in _wheels )
+			if ( w?.GetComponent<ModelRenderer>() is { } r ) r.RenderType = wheelType;
+	}
+
+	void BuildCockpit()
+	{
+		Cockpit?.Destroy();
+		// Stock-car interiors are bare painted sheet metal with a light grey cage and a flat black dash.
+		var dark = new MeshParts( MeshParts.Tinted( "materials/dev/dev_nonmetal_rough90.vmat", new Color( 0.10f, 0.10f, 0.11f ) ) );
+		var panel = new MeshParts( MeshParts.Tinted( "materials/dev/dev_nonmetal_rough60.vmat", new Color( 0.62f, 0.63f, 0.65f ) ) );
+		var cage = new MeshParts( MeshParts.Tinted( "materials/dev/dev_metal_rough40.vmat", new Color( 0.82f, 0.83f, 0.86f ) ) );
+		var gaugeFace = new MeshParts( MeshParts.Tinted( "materials/dev/dev_nonmetal_rough50.vmat", new Color( 0.92f, 0.92f, 0.90f ) ) );
+		var needle = new MeshParts( MeshParts.Tinted( "materials/dev/dev_nonmetal_rough50.vmat", new Color( 0.85f, 0.1f, 0.05f ) ) );
+		// No live reflection yet, so a pale sky-grey reads better than a chrome material reflecting a dark cubemap.
+		var mirror = new MeshParts( MeshParts.Tinted( "materials/dev/dev_nonmetal_rough20.vmat", new Color( 0.62f, 0.68f, 0.76f ) ) );
+		var net = new MeshParts( MeshParts.Tinted( "materials/dev/dev_nonmetal_rough90.vmat", new Color( 0.04f, 0.04f, 0.04f ) ) );
+
+		// Windscreen frame: the cabin stations where the glass starts (cowl) and the roof begins.
+		Vector3 cowlL = new( 0.85f, 0.94f, 0.86f ), cowlR = new( 0.85f, -0.94f, 0.86f );
+		Vector3 roofFL = new( 0.20f, 0.66f, 1.27f ), roofFR = new( 0.20f, -0.66f, 1.27f );
+		Vector3 roofRL = new( -0.65f, 0.66f, 1.27f ), roofRR = new( -0.65f, -0.66f, 1.27f );
+
+		// Dashboard: a slab under the windscreen, sloping down toward the driver.
+		dark.Quad( new( 0.85f, 0.92f, 0.86f ), new( 0.85f, -0.92f, 0.86f ), new( 0.40f, -0.90f, 0.80f ), new( 0.40f, 0.90f, 0.80f ) );
+		dark.Quad( new( 0.40f, 0.90f, 0.80f ), new( 0.40f, -0.90f, 0.80f ), new( 0.40f, -0.90f, 0.55f ), new( 0.40f, 0.90f, 0.55f ) );
+
+		// A-pillars along the edges of the windscreen.
+		foreach ( var side in new[] { 1f, -1f } )
+		{
+			var bottom = side > 0 ? cowlL : cowlR;
+			var top = side > 0 ? roofFL : roofFR;
+			var inward = new Vector3( 0, -side * 0.05f, 0 );
+			panel.Quad( bottom, top, top + inward, bottom + inward );
+
+			// Door panel below the side window, and the window sill.
+			panel.Quad( new( 0.85f, side * 0.96f, 0.86f ), new( -0.65f, side * 0.96f, 0.92f ), new( -0.65f, side * 0.96f, 0.35f ), new( 0.85f, side * 0.96f, 0.35f ) );
+
+			// Roll-cage door bars (stock cars have them on the driver's side).
+			if ( side > 0 )
+				foreach ( var z in new[] { 0.55f, 0.72f } )
+					cage.Quad( new( 0.55f, 0.86f, z ), new( -0.55f, 0.86f, z ), new( -0.55f, 0.86f, z + 0.04f ), new( 0.55f, 0.86f, z + 0.04f ) );
+		}
+
+		// Roof lining and the bar across the top of the windscreen.
+		panel.Quad( roofFL, roofFR, roofRR, roofRL );
+		cage.Quad( roofFL + new Vector3( 0, 0, -0.02f ), roofFR + new Vector3( 0, 0, -0.02f ), roofFR + new Vector3( -0.06f, 0, -0.06f ), roofFL + new Vector3( -0.06f, 0, -0.06f ) );
+
+		// Gauge panel in front of the driver: a black plate with four dials (oil, water, fuel pressure, volts) and the tach.
+		var eyeY = EyePosition.y;
+		dark.Quad( new( 0.39f, eyeY + 0.30f, 0.90f ), new( 0.39f, eyeY - 0.30f, 0.90f ), new( 0.39f, eyeY - 0.30f, 0.72f ), new( 0.39f, eyeY + 0.30f, 0.72f ) );
+		void Dial( float y, float z, float r, float needleAngle )
+		{
+			const int n = 16;
+			var c = new Vector3( 0.385f, y, z ); // just proud of the panel face (x = 0.39), toward the driver
+			for ( var k = 0; k < n; k++ )
+			{
+				float a0 = k * MathF.Tau / n, a1 = (k + 1) * MathF.Tau / n;
+				gaugeFace.Tri( c, c + new Vector3( 0, MathF.Cos( a0 ) * r, MathF.Sin( a0 ) * r ), c + new Vector3( 0, MathF.Cos( a1 ) * r, MathF.Sin( a1 ) * r ) );
+			}
+			var tip = c + new Vector3( -0.002f, MathF.Cos( needleAngle ) * r * 0.85f, MathF.Sin( needleAngle ) * r * 0.85f );
+			var side = new Vector3( -0.002f, -MathF.Sin( needleAngle ), MathF.Cos( needleAngle ) ) * 0.004f;
+			needle.Quad( c + side + new Vector3( -0.002f, 0, 0 ), tip + side, tip - side, c - side + new Vector3( -0.002f, 0, 0 ) );
+		}
+		Dial( eyeY, 0.82f, 0.065f, 2.2f );                   // tachometer, centre
+		foreach ( var (dy, dz) in new[] { (0.18f, 0.855f), (0.18f, 0.77f), (-0.18f, 0.855f), (-0.18f, 0.77f) } )
+			Dial( eyeY + dy, dz, 0.035f, 1.4f );
+
+		// Rear-view mirror at the top centre of the windscreen.
+		dark.Quad( new( 0.26f, 0.16f, 1.22f ), new( 0.26f, -0.16f, 1.22f ), new( 0.26f, -0.16f, 1.15f ), new( 0.26f, 0.16f, 1.15f ) );
+		mirror.Quad( new( 0.255f, 0.15f, 1.215f ), new( 0.255f, -0.15f, 1.215f ), new( 0.255f, -0.15f, 1.155f ), new( 0.255f, 0.15f, 1.155f ) );
+
+		// Window net across the driver's (left) window opening: a grid of black straps.
+		const float netY = 0.93f;
+		for ( var x = 0.55f; x >= -0.45f; x -= 0.2f )
+			net.Quad( new( x, netY, 0.90f ), new( x - 0.02f, netY, 0.90f ), new( x - 0.02f, netY, 1.20f ), new( x, netY, 1.20f ) );
+		for ( var z = 0.92f; z <= 1.2f; z += 0.09f )
+			net.Quad( new( 0.55f, netY, z ), new( -0.45f, netY, z ), new( -0.45f, netY, z + 0.02f ), new( 0.55f, netY, z + 0.02f ) );
+
+		Cockpit = new GameObject( GameObject, false, "Cockpit" ) { Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden };
+		Cockpit.AddComponent<ModelRenderer>().Model = MeshParts.Build( new[] { dark, panel, cage, gaugeFace, needle, mirror, net } );
+
+		// Steering wheel: a ring of short segments plus two spokes, on a column angled up toward the driver.
+		var rim = new MeshParts( MeshParts.Tinted( "materials/dev/dev_nonmetal_rough70.vmat", new Color( 0.12f, 0.12f, 0.13f ) ) );
+		const int segments = 24;
+		const float radius = 0.18f, thick = 0.025f;
+		for ( var k = 0; k < segments; k++ )
+		{
+			float a0 = k * MathF.Tau / segments, a1 = (k + 1) * MathF.Tau / segments;
+			Vector3 P( float a, float r ) => new( 0, MathF.Cos( a ) * r, MathF.Sin( a ) * r );
+			rim.Quad( P( a0, radius - thick ), P( a1, radius - thick ), P( a1, radius + thick ), P( a0, radius + thick ) );
+		}
+		rim.Quad( new( 0, -radius, -0.015f ), new( 0, radius, -0.015f ), new( 0, radius, 0.015f ), new( 0, -radius, 0.015f ) );
+		rim.Quad( new( 0, -0.015f, 0 ), new( 0, 0.015f, 0 ), new( 0, 0.015f, -radius ), new( 0, -0.015f, -radius ) );
+
+		_steeringWheel = new GameObject( Cockpit, true, "Steering Wheel" ) { Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden };
+		_steeringWheel.LocalPosition = new Vector3( 0.12f, EyePosition.y, 0.86f ) * M;
+		_steeringWheel.AddComponent<ModelRenderer>().Model = MeshParts.Build( new[] { rim } );
 	}
 
 	/// <summary>The ring of points around a station, starting bottom-left and going over the top.</summary>
@@ -75,9 +194,55 @@ public sealed class CarBody : Component, Component.ExecuteInEditor
 		};
 	}
 
+	/// <summary>
+	/// Car body mesh (OBJ, car space in metres) with material groups paint / glass / trim / light_front / light_rear.
+	/// Generated by Tools/blender/build_stockcar.py; point it at your own file to use a different car.
+	/// Empty or missing falls back to the built-in procedural body.
+	/// </summary>
+	[Property, Group( "Model" )] public string BodyMesh { get; set; } = "models/stockcar/body.obj";
+
+	/// <summary>Wheel mesh (OBJ, axle along Y, outer face toward +Y) with groups tire / rim / lug.</summary>
+	[Property, Group( "Model" )] public string WheelMesh { get; set; } = "models/stockcar/wheel.obj";
+
+	/// <summary>Material for each OBJ material group; paint takes the car's colour.</summary>
+	Material GroupMaterial( string group ) => group switch
+	{
+		"paint" => MeshParts.Tinted( "materials/dev/dev_nonmetal_rough20.vmat", PaintColor ),
+		"glass" => MeshParts.Tinted( "materials/dev/dev_nonmetal_rough00.vmat", new Color( 0.03f, 0.04f, 0.05f ) ),
+		"light_front" => MeshParts.Tinted( "materials/dev/dev_nonmetal_rough20.vmat", new Color( 0.92f, 0.9f, 0.78f ) ),
+		"light_rear" => MeshParts.Tinted( "materials/dev/dev_nonmetal_rough20.vmat", new Color( 0.75f, 0.06f, 0.05f ) ),
+		"tire" => MeshParts.Tinted( "materials/dev/dev_nonmetal_rough90.vmat", new Color( 0.035f, 0.035f, 0.035f ) ),
+		"rim" => MeshParts.Tinted( "materials/dev/dev_metal_rough40.vmat", new Color( 0.12f, 0.12f, 0.13f ) ),
+		"lug" => MeshParts.Tinted( "materials/dev/dev_metal_rough20.vmat", new Color( 0.8f, 0.8f, 0.82f ) ),
+		_ => MeshParts.Tinted( "materials/dev/dev_nonmetal_rough60.vmat", TrimColor ), // trim and anything unknown
+	};
+
+	/// <summary>Build a model from an OBJ, one mesh per material group.</summary>
+	Model ModelFromObj( ObjMesh obj, bool mirrorY = false )
+	{
+		var parts = new List<MeshParts>();
+		foreach ( var (group, corners) in obj.Groups )
+		{
+			if ( corners.Count == 0 ) continue;
+			var part = new MeshParts( GroupMaterial( group ) );
+			for ( var i = 0; i + 2 < corners.Count; i += 3 )
+				part.SmoothTri( corners[i], corners[i + 1], corners[i + 2], mirrorY );
+			parts.Add( part );
+		}
+		return MeshParts.Build( parts );
+	}
+
 	/// <summary>Regenerate body and wheels, e.g. after changing PaintColor from code.</summary>
 	public void Rebuild()
 	{
+		if ( ObjMesh.Load( BodyMesh ) is { } bodyObj )
+		{
+			GetOrAddComponent<ModelRenderer>().Model = ModelFromObj( bodyObj );
+			BuildWheels();
+			BuildCockpit();
+			return;
+		}
+
 		var paint = new MeshParts( MeshParts.Tinted( "materials/dev/dev_nonmetal_rough20.vmat", PaintColor ) );
 		var glass = new MeshParts( MeshParts.Tinted( "materials/dev/dev_nonmetal_rough00.vmat", new Color( 0.03f, 0.04f, 0.05f ) ) );
 		var trim = new MeshParts( MeshParts.Tinted( "materials/dev/dev_nonmetal_rough60.vmat", TrimColor ) );
@@ -115,11 +280,27 @@ public sealed class CarBody : Component, Component.ExecuteInEditor
 
 		GetOrAddComponent<ModelRenderer>().Model = MeshParts.Build( new[] { paint, glass, trim } );
 		BuildWheels();
+		BuildCockpit();
 	}
 
 	void BuildWheels()
 	{
 		foreach ( var w in _wheels ) w?.Destroy();
+
+		if ( ObjMesh.Load( WheelMesh ) is { } wheelObj )
+		{
+			// The OBJ's rim faces +Y (left); mirror it for the right-hand wheels so both dish outward.
+			var left = ModelFromObj( wheelObj );
+			var right = ModelFromObj( wheelObj, mirrorY: true );
+			for ( var i = 0; i < 4; i++ )
+			{
+				var go = new GameObject( GameObject, true, $"Wheel{i}" ) { Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden };
+				go.AddComponent<ModelRenderer>().Model = i % 2 == 0 ? left : right; // FL, FR, RL, RR
+				_wheels[i] = go;
+			}
+			PlaceWheels();
+			return;
+		}
 
 		var radius = Car?.Setup?.WheelRadius ?? 0.34f;
 		var tire = new MeshParts( MeshParts.Tinted( "materials/dev/dev_nonmetal_rough90.vmat", new Color( 0.04f, 0.04f, 0.04f ) ) );
@@ -152,7 +333,13 @@ public sealed class CarBody : Component, Component.ExecuteInEditor
 		PlaceWheels();
 	}
 
-	protected override void OnUpdate() => PlaceWheels();
+	protected override void OnUpdate()
+	{
+		PlaceWheels();
+		if ( _steeringWheel is not null && Car is not null && Cockpit is { Enabled: true } )
+			// Column tipped back toward the driver; the wheel turns about it (≈15:1, so 18° at the tyres is 270° of wheel).
+			_steeringWheel.LocalRotation = Rotation.FromPitch( -18f ) * Rotation.FromRoll( -Car.SteerAngle * SteeringRatio );
+	}
 
 	void PlaceWheels()
 	{

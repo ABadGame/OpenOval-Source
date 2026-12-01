@@ -7,16 +7,49 @@
     return;
 
 <root>
-    <div class="laps">
-        <div class="row current @(CurrentInvalid ? "invalid" : "")"><span class="label">LAP @(Timer?.LapsCompleted + 1 ?? 1)</span><span class="value">@LapTimer.Format( Timer?.CurrentLap )</span><span class="mph">@(CurrentInvalid ? "INVALID" : "")</span></div>
-        <div class="row @(LastInvalid ? "invalid" : "")"><span class="label">LAST</span><span class="value">@LapTimer.Format( Timer?.LastLap )</span><span class="mph">@(LastInvalid ? "INVALID" : LapSpeed( Timer?.LastLap ))</span></div>
-        <div class="row best"><span class="label">BEST</span><span class="value">@LapTimer.Format( Timer?.BestLap )</span><span class="mph">@LapSpeed( Timer?.BestLap )</span></div>
+    @* Black box: flag, position, lap, gap to leader, lap times. *@
+    <div class="box blackbox">
+        @if ( Director is { } d && Me is { } me )
+        {
+            <div class="flag-row">
+                <div class="flag @FlagStyle( d, me )"></div>
+                <span class="flag-text">@FlagText( d, me )</span>
+            </div>
+            <div class="stats">
+                <div class="stat"><span class="k">POS</span><span class="v">@me.Position</span><span class="of">/@d.Standings.Count</span></div>
+                <div class="stat"><span class="k">LAP</span><span class="v">@(d.IsGreen ? d.CurrentLap( me ).ToString() : "–")</span><span class="of">/@d.RaceLaps</span></div>
+                <div class="stat"><span class="k">LEADER</span><span class="v small">@LeaderGap( d, me )</span></div>
+            </div>
+        }
+        <div class="times">
+            <span class="k">LAST</span><span class="t @(LastInvalid ? "invalid" : "")">@ShortTime( Timer?.LastLap )</span>
+            <span class="k">BEST</span><span class="t best">@ShortTime( Timer?.BestLap )</span>
+        </div>
     </div>
 
-    <div class="speedo">
-        <div class="speed">@Car.SpeedMph.ToString( "0" )</div>
-        <div class="unit">MPH</div>
-        <div class="drive"><span>GEAR @(Car.Gear + 1)</span><span>@Car.Rpm.ToString( "0" ) RPM</span></div>
+    @* Relative: who's around you on track right now. *@
+    @if ( Director is { } dr && Me is { } m && dr.Standings.Count > 1 )
+    {
+        <div class="box relative">
+            @foreach ( var (e, seconds) in Relative( dr, m ) )
+            {
+                <div class="rel @(e == m ? "me" : "") @(LapState( dr, e, m ))">
+                    <span class="pos">@e.Position</span>
+                    <span class="num">@e.Number</span>
+                    <span class="name">@e.Name</span>
+                    <span class="gap">@(e == m ? "" : $"{seconds:+0.0;-0.0}")</span>
+                </div>
+            }
+        </div>
+    }
+
+    @* Dash: speed, gear, revs. *@
+    <div class="box dash">
+        <div class="gear">@(Car.Gear + 1)</div>
+        <div class="right">
+            <div class="speed"><span class="value">@Car.SpeedMph.ToString( "0" )</span><span class="unit">MPH</span></div>
+            <div class="rpmbar"><div class="fill @(RpmFraction > 0.95f ? "shift" : "")" style="width: @(RpmFraction * 100)%"></div></div>
+        </div>
     </div>
 </root>
 
@@ -25,18 +58,71 @@
     [Property] public OvalCar Car { get; set; }
 
     LapTimer Timer => Car?.GetComponent<LapTimer>();
-    bool CurrentInvalid => Timer is { CurrentLap: > 0, CurrentLapValid: false };
     bool LastInvalid => Timer is { LastLap: not null, LastLapValid: false };
+    RaceDirector Director => RaceDirector.Current;
+    RaceDirector.Entry Me => Director?.Standings.FirstOrDefault( e => e.Car == Car );
+    float RpmFraction => Car?.Setup is { } s ? Math.Clamp( Car.Rpm / s.RedlineRpm, 0f, 1f ) : 0f;
 
     protected override void OnStart()
     {
         Car ??= Scene.GetAllComponents<PlayerDriver>().FirstOrDefault()?.GetComponent<OvalCar>();
     }
 
-    string LapSpeed( float? seconds ) => seconds is null ? "" : $"{Timer.LapMph( seconds.Value ):0.000} mph";
+    static string ShortTime( float? seconds ) => seconds is null ? "--.---" : seconds.Value < 60 ? $"{seconds.Value:0.000}" : LapTimer.Format( seconds );
 
-    // Rebuild when anything shown changes; the running lap clock changes every millisecond it's displayed.
+    static string FlagStyle( RaceDirector d, RaceDirector.Entry me ) => d.State switch
+    {
+        RaceDirector.Phase.Pace => "yellow",
+        RaceDirector.Phase.Checkered => "checkered",
+        _ when d.CurrentLap( me ) == d.RaceLaps => "white",
+        _ => "green",
+    };
+
+    static string FlagText( RaceDirector d, RaceDirector.Entry me ) => d.State switch
+    {
+        RaceDirector.Phase.Pace when !d.PaceCarPeeled => "PACE LAP · HOLD POSITION",
+        RaceDirector.Phase.Pace => "PACE CAR OFF · GREEN AT THE LINE",
+        RaceDirector.Phase.Checkered when me.Finished => $"CHECKERED · FINISHED P{me.Position}",
+        RaceDirector.Phase.Checkered => "CHECKERED FLAG",
+        _ when d.CurrentLap( me ) == d.RaceLaps => "WHITE FLAG · FINAL LAP",
+        _ => "GREEN",
+    };
+
+    static string LeaderGap( RaceDirector d, RaceDirector.Entry me )
+    {
+        var leader = d.Standings.FirstOrDefault();
+        if ( leader is null || leader == me ) return "LEADER";
+        var lapsDown = d.LapsCompleted( leader ) - d.LapsCompleted( me );
+        if ( lapsDown > 0 ) return $"+{lapsDown}L";
+        var speed = MathF.Max( leader.Car.SpeedMph / 2.23694f, 20f );
+        return $"+{(leader.Progress - me.Progress) / speed:0.0}s";
+    }
+
+    /// <summary>Up to 4 cars ahead and 4 behind on the road (not in the standings), with gaps in seconds.</summary>
+    IEnumerable<(RaceDirector.Entry Entry, float Seconds)> Relative( RaceDirector d, RaceDirector.Entry me )
+    {
+        var lap = Scene.GetAllComponents<OvalTrack>().FirstOrDefault()?.Length ?? 1f;
+        var speed = MathF.Max( Car.SpeedMph / 2.23694f, 20f );
+        float OnRoad( RaceDirector.Entry e ) { var x = (e.Progress - me.Progress) % lap; if ( x > lap / 2 ) x -= lap; if ( x < -lap / 2 ) x += lap; return x; }
+
+        var near = d.Standings.Where( e => e != me ).Select( e => (e, x: OnRoad( e )) ).ToList();
+        var ahead = near.Where( n => n.x >= 0 ).OrderBy( n => n.x ).Take( 4 ).Reverse();
+        var behind = near.Where( n => n.x < 0 ).OrderByDescending( n => n.x ).Take( 4 );
+        foreach ( var n in ahead ) yield return (n.e, -n.x / speed);
+        yield return (me, 0f);
+        foreach ( var n in behind ) yield return (n.e, -n.x / speed);
+    }
+
+    /// <summary>Colour cars a lap up (you're being lapped) or a lap down (you're lapping them), like sim relatives do.</summary>
+    static string LapState( RaceDirector d, RaceDirector.Entry e, RaceDirector.Entry me )
+    {
+        if ( !d.IsGreen ) return "";
+        var lapsDiff = d.LapsCompleted( e ) - d.LapsCompleted( me );
+        return lapsDiff > 0 ? "lapup" : lapsDiff < 0 ? "lapdown" : "";
+    }
+
     protected override int BuildHash() => System.HashCode.Combine(
-        (int)(Car?.SpeedMph ?? 0), Car?.Gear, (int)((Car?.Rpm ?? 0) / 50),
-        (int)((Timer?.CurrentLap ?? 0) * 1000), Timer?.LapsCompleted, CurrentInvalid );
+        System.HashCode.Combine( (int)(Car?.SpeedMph ?? 0), Car?.Gear, (int)(RpmFraction * 40), Timer?.LapsCompleted ),
+        Director?.State, Director?.PaceCarPeeled, Me?.Position, Me is null ? 0 : Director.CurrentLap( Me ),
+        (int)(Time.Now * 4) ); // gaps refresh four times a second
 }
