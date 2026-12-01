@@ -1,0 +1,40 @@
+@using Sandbox;
+@using Sandbox.UI;
+@inherits PanelComponent
+@namespace OpenOval
+
+@if ( Car is null )
+    return;
+
+<root>
+    <div class="laps">
+        <div class="row current"><span class="label">LAP @(Timer?.LapsCompleted + 1 ?? 1)</span><span class="value">@LapTimer.Format( Timer?.CurrentLap )</span></div>
+        <div class="row"><span class="label">LAST</span><span class="value">@LapTimer.Format( Timer?.LastLap )</span><span class="mph">@LapSpeed( Timer?.LastLap )</span></div>
+        <div class="row best"><span class="label">BEST</span><span class="value">@LapTimer.Format( Timer?.BestLap )</span><span class="mph">@LapSpeed( Timer?.BestLap )</span></div>
+    </div>
+
+    <div class="speedo">
+        <div class="speed">@Car.SpeedMph.ToString( "0" )</div>
+        <div class="unit">MPH</div>
+        <div class="drive"><span>GEAR @(Car.Gear + 1)</span><span>@Car.Rpm.ToString( "0" ) RPM</span></div>
+    </div>
+</root>
+
+@code
+{
+    [Property] public OvalCar Car { get; set; }
+
+    LapTimer Timer => Car?.GetComponent<LapTimer>();
+
+    protected override void OnStart()
+    {
+        Car ??= Scene.GetAllComponents<OvalCar>().FirstOrDefault();
+    }
+
+    string LapSpeed( float? seconds ) => seconds is null ? "" : $"{Timer.LapMph( seconds.Value ):0.000} mph";
+
+    // Rebuild when anything shown changes; the running lap clock changes every millisecond it's displayed.
+    protected override int BuildHash() => System.HashCode.Combine(
+        (int)(Car?.SpeedMph ?? 0), Car?.Gear, (int)((Car?.Rpm ?? 0) / 50),
+        (int)((Timer?.CurrentLap ?? 0) * 1000), Timer?.LapsCompleted );
+}

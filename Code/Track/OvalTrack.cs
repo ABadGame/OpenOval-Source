@@ -42,6 +42,18 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 			=> (c + new Vector3( MathF.Cos( t ), MathF.Sin( t ), 0 ) * R, new Vector3( -MathF.Sin( t ), MathF.Cos( t ), 0 ));
 	}
 
+	/// <summary>
+	/// True when moving from <paramref name="from"/> to <paramref name="to"/> (world space) crosses the
+	/// start/finish line forwards. The line is the middle of the front straight.
+	/// </summary>
+	public bool CrossedStartLine( Vector3 from, Vector3 to )
+	{
+		var a = WorldTransform.PointToLocal( from ) / M;
+		var b = WorldTransform.PointToLocal( to ) / M;
+		var onFrontStraight = MathF.Abs( b.y + TurnRadius ) < TrackWidth;
+		return onFrontStraight && a.x < 0 && b.x >= 0;
+	}
+
 	/// <summary>Banking in degrees at distance s, blended smoothly across each straight/turn joint.</summary>
 	public float Banking( float s )
 	{

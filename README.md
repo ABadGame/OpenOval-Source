@@ -10,6 +10,8 @@ A realistic, moddable oval racing simulator built in [s&box](https://sbox.game).
 | `Code/Car/CarPhysics.cs` | Pure physics math (tire model, torque curve, aero). No scene code, easy to replace. |
 | `Code/Car/OvalCar.cs` | Raycast suspension, tire forces, auto gearbox. Reads a `CarSetup`. |
 | `Code/Car/ChaseCamera.cs` | Simple follow camera. |
+| `Code/Race/LapTimer.cs` | On the car: times laps at the track's start/finish line, keeps last and best. |
+| `Code/UI/RaceHud.razor` | HUD: lap clock, last/best lap with average mph, speedometer, gear, rpm. |
 | `Code/Track/OvalTrack.cs` | Parametric banked oval (straight length, turn radius, width, banking) built as a mesh. Quick test track. |
 
 ## Setting up a car in the editor

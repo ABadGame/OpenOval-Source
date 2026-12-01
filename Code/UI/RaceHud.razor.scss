@@ -1,0 +1,53 @@
+RaceHud
+{
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    font-family: "Roboto Mono";
+    color: white;
+    pointer-events: none;
+
+    .laps, .speedo
+    {
+        position: absolute;
+        flex-direction: column;
+        padding: 14px 20px;
+        background-color: rgba( 0, 0, 0, 0.6 );
+        border-radius: 8px;
+    }
+
+    .laps
+    {
+        top: 32px;
+        left: 32px;
+        gap: 4px;
+
+        .row
+        {
+            gap: 18px;
+            font-size: 22px;
+            align-items: baseline;
+            white-space: nowrap;
+        }
+
+        .label { width: 90px; flex-shrink: 0; color: #aaa; font-weight: bold; }
+        .value { flex-shrink: 0; }
+        .mph { flex-shrink: 0; margin-left: 14px; }
+        .current .value { font-size: 30px; font-weight: bold; }
+        .best .value { color: #6f6; }
+        .mph { font-size: 16px; color: #aaa; }
+    }
+
+    .speedo
+    {
+        bottom: 32px;
+        right: 32px;
+        align-items: flex-end;
+
+        .speed { font-size: 72px; font-weight: bold; }
+        .unit { font-size: 18px; color: #aaa; margin-top: -8px; }
+        .drive { gap: 18px; font-size: 18px; margin-top: 6px; color: #ddd; }
+    }
+}
