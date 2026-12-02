@@ -571,6 +571,7 @@
               "Flags": 0,
               "BodyGroups": 18446744073709551615,
               "CreateAttachments": false,
+              "LightmapOffset": null,
               "LodOverride": null,
               "MaterialGroup": null,
               "MaterialOverride": null,
@@ -733,6 +734,7 @@
           "TrackWidth": 18,
           "TurnBanking": 24,
           "TurnRadius": 160,
+          "UseRaceSettings": false,
           "WallHeight": 1.2,
           "WallMaterial": null
         },
@@ -743,6 +745,7 @@
           "Flags": 0,
           "BodyGroups": 18446744073709551615,
           "CreateAttachments": false,
+          "LightmapOffset": null,
           "LodOverride": null,
           "MaterialGroup": null,
           "MaterialOverride": null,

@@ -186,7 +186,8 @@ public sealed class TrackFurniture : Component, Component.ExecuteInEditor
 	{
 		var t = Track;
 		var mid = t.StartLineS;
-		float sA = mid - GrandstandLength / 2f, sB = mid + GrandstandLength / 2f;
+		var length = MathF.Min( GrandstandLength, t.StraightLength * 0.85f ); // never longer than the front stretch
+		float sA = mid - length / 2f, sB = mid + length / 2f;
 		const float walkway = 10f, podium = 3f, tread = 0.85f, rise = 0.42f, section = 24f, aisle = 1.6f;
 		var front = WallOffset( mid ) + walkway;
 		var depth = GrandstandRows * tread;
@@ -195,10 +196,10 @@ public sealed class TrackFurniture : Component, Component.ExecuteInEditor
 		Vector3 G( float s, float back, float z ) => Ground( s, front + back, z );
 
 		// Podium front wall and the terraces, built in 10 m slices along the straight.
-		var slices = (int)MathF.Ceiling( GrandstandLength / 10f );
+		var slices = (int)MathF.Ceiling( length / 10f );
 		for ( var k = 0; k < slices; k++ )
 		{
-			float s0 = sA + GrandstandLength * k / slices, s1 = sA + GrandstandLength * (k + 1) / slices;
+			float s0 = sA + length * k / slices, s1 = sA + length * (k + 1) / slices;
 			Quad( concrete, G( s0, 0, 0 ), G( s0, 0, podium ), G( s1, 0, podium ), G( s1, 0, 0 ) );
 			for ( var r = 0; r < GrandstandRows; r++ )
 			{
@@ -231,9 +232,9 @@ public sealed class TrackFurniture : Component, Component.ExecuteInEditor
 		var roofFront = depth * 0.45f;
 		var roofZ = topZ + 5.5f;
 		Box( steel, (G( sA, roofFront, roofZ ) + G( sB, depth + 1.5f, roofZ )) / 2f, Along( mid ), Outward( mid ), Vector3.Up,
-			new Vector3( GrandstandLength / 2f, (depth + 1.5f - roofFront) / 2f, 0.25f ) );
+			new Vector3( length / 2f, (depth + 1.5f - roofFront) / 2f, 0.25f ) );
 		Box( white, (G( sA, roofFront, roofZ - 0.6f ) + G( sB, roofFront, roofZ - 0.6f )) / 2f, Along( mid ), Outward( mid ), Vector3.Up,
-			new Vector3( GrandstandLength / 2f, 0.1f, 0.6f ) );
+			new Vector3( length / 2f, 0.1f, 0.6f ) );
 		for ( var s = sA; s <= sB + 0.1f; s += section )
 		{
 			var row = (int)(roofFront / tread);

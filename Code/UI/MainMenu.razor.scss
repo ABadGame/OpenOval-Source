@@ -90,6 +90,7 @@ MainMenu
         .label { color: #ccc; }
         .value { font-weight: 700; min-width: 60px; justify-content: center; }
         .value.static { min-width: 0; color: #eee; font-weight: 600; }
+        .value.track { min-width: 230px; white-space: nowrap; }
     }
 
     .stepper

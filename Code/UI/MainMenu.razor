@@ -24,8 +24,13 @@
 
             <div class="row">
                 <span class="label">Track</span>
-                <span class="value static">Test Oval · 1.0 mi · 24° banking</span>
+                <div class="stepper">
+                    <div class="step" onclick=@(() => StepTrack( -1 ))>−</div>
+                    <span class="value track">@(RaceSettings.Track?.Title ?? "No tracks installed")</span>
+                    <div class="step" onclick=@(() => StepTrack( 1 ))>+</div>
+                </div>
             </div>
+            <div class="hint">@(RaceSettings.Track is { } tr ? $"{tr.Location} · {tr.Summary}" : "")</div>
 
             <div class="row">
                 <span class="label">Laps</span>
@@ -102,6 +107,16 @@
 
     static void Quit() => Game.Close();
 
+    /// <summary>Next/previous installed track (shipped or modded), shortest to longest, wrapping round.</summary>
+    static void StepTrack( int direction )
+    {
+        var tracks = RaceSettings.AllTracks;
+        if ( tracks.Count == 0 ) return;
+        var index = tracks.FindIndex( t => t.ResourcePath == RaceSettings.Track?.ResourcePath );
+        var next = tracks[((index < 0 ? 0 : index) + direction + tracks.Count) % tracks.Count];
+        SetConVar( "oo_track", next.ResourcePath );
+    }
+
     /// <summary>Move to the next/previous standard race length (3, 5, 10, 25, 50, 100, 200 laps).</summary>
     static void StepLaps( int direction )
     {
@@ -111,5 +126,5 @@
         SetConVar( "oo_laps", choices[Math.Clamp( index + direction, 0, choices.Length - 1 )] );
     }
 
-    protected override int BuildHash() => System.HashCode.Combine( Page, RaceSettings.Opponents, RaceSettings.Laps, AiDriver.Strength, DriverInput.WheelMode );
+    protected override int BuildHash() => System.HashCode.Combine( Page, RaceSettings.Opponents, RaceSettings.Laps, AiDriver.Strength, DriverInput.WheelMode, RaceSettings.TrackPath );
 }

@@ -44,7 +44,8 @@
     {
         var winner = d.Standings.FirstOrDefault();
         var time = winner is { Finished: true } ? RaceDirector.FormatTime( winner.FinishTime ) : "—";
-        return $"Test Oval · {d.RaceLaps} laps · winner's time {time}";
+        var track = d.Scene.GetAllComponents<OvalTrack>().FirstOrDefault()?.Title ?? "Oval";
+        return $"{track} · {d.RaceLaps} laps · winner's time {time}";
     }
 
     /// <summary>A few seconds after the player takes the checkered flag.</summary>

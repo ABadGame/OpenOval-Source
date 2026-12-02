@@ -31,6 +31,34 @@ public sealed class OvalTrack : Component, Component.ExecuteInEditor
 
 	public float Length => 2f * StraightLength + 2f * MathF.PI * TurnRadius;
 
+	/// <summary>In play, take on the track picked in the menu (<see cref="RaceSettings.Track"/>). Off for the menu backdrop.</summary>
+	[Property] public bool UseRaceSettings { get; set; } = true;
+
+	/// <summary>The definition this track was built from, if any (for names in the HUD and results).</summary>
+	public TrackDefinition Definition { get; private set; }
+	public string Title => Definition?.Title ?? "Test Oval";
+
+	// Before anything else starts (the grid, pit road and furniture all read the shape), switch to the chosen track.
+	protected override void OnAwake()
+	{
+		if ( Game.IsPlaying && UseRaceSettings && RaceSettings.Track is { } def ) Apply( def );
+	}
+
+	/// <summary>Take on a track definition's shape. Call <see cref="Rebuild"/> afterwards if already built.</summary>
+	public void Apply( TrackDefinition def )
+	{
+		Definition = def;
+		StraightLength = def.StraightLength;
+		TurnRadius = def.TurnRadius;
+		TrackWidth = def.TrackWidth;
+		TurnBanking = def.TurnBanking;
+		StraightBanking = def.StraightBanking;
+		BankTransitionLength = def.BankTransitionLength;
+		WallHeight = def.WallHeight;
+		ApronWidth = def.ApronWidth;
+		if ( GetComponent<TrackFurniture>() is { } furniture ) furniture.GrandstandRows = def.GrandstandRows;
+	}
+
 	protected override void OnEnabled() => Rebuild();
 	protected override void OnValidate() => Rebuild();
 
